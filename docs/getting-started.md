@@ -83,8 +83,9 @@ The file is in TOML, the format Desk's own settings use. Its tables say:
   application, in order: `pad`, `file-explorer`, `daybook`, `grid`, `agent`,
   `streams` and others. `[practice] offer` lists applications Desk offers on
   its launcher without opening them.
-- `[agent] provider`: the Agent's provider, which a configuration that opens
-  or offers the Agent needs.
+- `[agent] providers`: the providers the Agent offers, in order, which a
+  configuration that opens or offers the Agent needs: `anthropic`, `openai`,
+  or `scripted`, which answers without a network.
 - `[machine]`: the machine's memory, `memory-mib`, and its full cores,
   `cores`, one to four.
 - `[volumes.user]`: the user volume's size, `size-mib`, and a `documents`

@@ -29,9 +29,10 @@ applet = "grid"
 applet = "agent"
 
 [agent]
-# The scripted provider answers without a network, as the Desktop's
-# journey needs; real providers come later.
-provider = "scripted"
+# The providers the Agent offers, in this order, as the first field of its
+# run settings.  Each takes an API key the user gives in the Agent, held
+# in memory only.
+providers = ["anthropic", "openai"]
 
 [machine]
 # MegaPad's external memory, and its full cores.
