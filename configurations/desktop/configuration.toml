@@ -55,7 +55,10 @@ rows = 48
 font-size = 16
 
 [network]
-enabled = false
+# The Agent's providers and Streams' feeds are on the internet.  Local
+# access stays off, so the machine reaches neither this computer nor the
+# local network.
+enabled = true
 
 # Desk's system settings, written to the settings volume as system.toml.
 [desk.rich-terminal]

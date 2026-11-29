@@ -159,7 +159,9 @@ dumps and closed to other programs.
 
 A machine reaches the internet only when its configuration turns the network
 on, and it never reaches your computer or your local network unless the
-configuration sets `local-access`. With local access on, any program on the
+configuration sets `local-access`. The Desktop's configuration turns the
+network on, so the Agent can reach its providers and Streams its feeds, and
+leaves local access off. With local access on, any program on the
 machine can reach services there that expect only local callers, and both
 the command and Desk warn about it at every start.
 
