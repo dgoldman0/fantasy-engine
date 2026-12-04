@@ -404,6 +404,14 @@ All were taken on 2026-10-27, except decisions 35 and 36, taken on
     providers, OpenAI and Anthropic (decided 2026-11-25). The user picks the
     provider in the Agent's settings and gives its key or sign-in, which
     lives only in memory (decision 40).
+42. The rich terminal offers a choice of looks by the second release at the
+    latest (decided 2026-12-04). Beside the look it has today, a person
+    selects a print look, drawn for a touch, colour e-paper panel, or a
+    console look, drawn for a lit panel. The terminal alone draws a look, so
+    the same applets, the same session and the complete CELL fallback serve
+    all three. MegaPad's `docs/rich-terminal/TERMINAL-LOOKS.md` holds the
+    two designs, their mockups, and what each needs from the terminal's
+    contract and from Desk's layout.
 
 ## 3. Open decisions
 
