@@ -35,6 +35,10 @@ Each sweep sends three distinct numbered frames at 48 kHz. The noise sweep chang
 
 The two lowest noise settings requested −6 and −12 dB. Saturation reduced the noise actually delivered to the values in the table. Mixed-rate checks separately sent a station packet through the guest's 64-tap, 32-phase converter in each direction between 44.1 and 48 kHz. Both peers recovered their original packet.
 
+## Live-audio timing
+
+At 48 kHz, a 100 MHz MP64 core has 100,000 cycles per 48-sample block. The instruction emulator measured 33,027 cycles to transmit the block and 128,549 to receive it. Reception took 1.285 ms for one millisecond of prepared audio. The optional 48-to-44.1 kHz converter took 271,056 cycles for 48 input samples in a separate measurement. The two-station exchange qualifies offline decoding. Sustained live reception still needs a receive path that meets the audio deadline.
+
 ## Reproduction
 
 Use a workspace with sibling Fantasy Engine, Akashic, MegaPad and LM1 checkouts. Build the matching MegaPad native simulator and LM1 chiplet using their ordinary project builds. The LM1 qualification compares the binary's embedded source digest with the workspace sources and MegaPad link header. Install Dire Wolf with its `atest` and `gen_packets` tools on the path, or set `AKASHIC_DIREWOLF_ROOT` to a package prefix containing `usr/bin` and the extracted runtime libraries. To retain measurements, set `AKASHIC_RADIO_REPORT_DIR` to an existing directory in RAM.
@@ -50,3 +54,5 @@ TMPDIR=/dev/shm python3 -m fantasy_engine.testing run --set all \
 With the external tools missing, the selector reports their files as all skipped. The guest-to-guest exchange and the independent decoder checks have separate results.
 
 The code qualification used Akashic `35bb7165`, MegaPad `95d0c6a3` and LM1 `800cf80c`. Selector run `20261204-231051.010-3713` passed ten packet, modem, channel and interoperability units. Run `20261204-231212.489-3a86` passed ten Akashic source and architecture units. The instruction-emulator workload has its own selector, `--set outside test_packet_modem_cycles`. It times the transmitter, receiver and rate converter on 48 input samples after 768 warm-up samples. Its single-core source build permits 250 million instructions and each of the three measurement calls permits 5 million.
+
+The cycle benchmark passed in run `20261205-063126.634-b5fe` on Akashic `6635d730`, Fantasy Engine `ac317547`, MegaPad `95d0c6a3` and LM1 `800cf80c`. The radio closing run `20261205-063330.148-baf0` passed both Dire Wolf interoperability files and reused matching passes for the other eight radio units. The source and architecture run `20261205-063356.308-bd62` passed five units and reused the other five from run `20261204-231212.489-3a86` (Akashic `39f47180` and Fantasy Engine `5c8bd668`, both with working changes, and the same MegaPad and LM1 revisions).
