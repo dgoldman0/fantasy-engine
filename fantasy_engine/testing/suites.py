@@ -33,7 +33,7 @@ PACKET_STATION_TESTS = frozenset((
     "tests/test_packet_receiver_timing.py", "tests/test_packet_live_loopback.py",
     "tests/test_packet_live_gap.py", "tests/test_packet_live_cycles.py",
     "tests/test_packet_live_diagnostics.py", "tests/test_packet_monitor.py",
-    "tests/test_packet_monitor_exchange.py",
+    "tests/test_packet_monitor_exchange.py", "tests/test_aprs_station.py",
     "tests/test_direwolf_audio.py", "tests/test_direwolf_kiss.py",
 ))
 
