@@ -40,6 +40,7 @@ PACKET_STATION_TESTS = frozenset((
 # repositories and run when asked for with ``--set outside``.
 OUTSIDE_RELEASE: frozenset[str] = frozenset((
     *("fantasy-engine:" + name for name in PACKET_STATION_TESTS),
+    "akashic:local_testing/test_packet_modem_cycles.py",
     # Sound Lab, Observatory and Worlds
     "akashic:local_testing/test_soundlab_fields.py",
     "akashic:local_testing/test_soundlab_prompt_restore.py",

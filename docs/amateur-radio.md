@@ -48,3 +48,5 @@ TMPDIR=/dev/shm python3 -m fantasy_engine.testing run --set all \
 ```
 
 With the external tools missing, the selector reports their files as all skipped. The guest-to-guest exchange and the independent decoder checks have separate results.
+
+The code qualification used Akashic `35bb7165`, MegaPad `95d0c6a3` and LM1 `800cf80c`. Selector run `20261204-231051.010-3713` passed ten packet, modem, channel and interoperability units. Run `20261204-231212.489-3a86` passed ten Akashic source and architecture units. The instruction-emulator workload has its own selector, `--set outside test_packet_modem_cycles`. It times the transmitter, receiver and rate converter on 48 input samples after 768 warm-up samples. Its single-core source build permits 250 million instructions and each of the three measurement calls permits 5 million.
