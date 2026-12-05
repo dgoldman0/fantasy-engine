@@ -100,6 +100,40 @@ The live selector run `20261205-075236.089-a199` used the bridges committed in M
 
 The physical analog-input trial remains open.
 
+## Two-way packet monitor
+
+Akashic can retain the actual waveform it generated for a packet and the samples its receiver saw. A recording identifies the local direction, port, source, sample clock, and half-open interval. An observed frame also carries its complete bytes and the monotonic time at which the station observed it. The transmit timestamp identifies the last generated sample, including closing flags. The receive timestamp identifies the sample that completed the frame. A serial KISS observation retains the modem's frame bytes and the host observation time.
+
+### Inspect and replay an exchange
+
+From the Fantasy Engine checkout, inspect the saved request and reply, replay the interruption through Akashic, or export individual WAV spans for a second decoder.
+
+```sh
+python3 -m fantasy_engine.packet_monitor inspect docs/evidence/packet-monitor-20261205/request.pktclip docs/evidence/packet-monitor-20261205/reply.pktclip
+python3 -m fantasy_engine.packet_monitor replay docs/evidence/packet-monitor-20261205/interruption.pktclip
+python3 -m fantasy_engine.packet_monitor export docs/evidence/packet-monitor-20261205/request.pktclip request-audio
+```
+
+`transmit FRAME_HEX OUTPUT` runs the guest Bell 202 transmitter and saves the resulting clip. The frame runs from the destination address through the information field. `receive FILE.wav DIRECTORY` runs the guest receiver and saves each complete frame with up to 2.75 seconds of preceding audio and 0.05 seconds of following audio by default. The input is mono signed PCM16. Choose retention, pre-roll and post-roll in frames with `--history`, `--before` and `--after`. To inspect an interval where the receiver produced no packet, add `--window FIRST END`. The saved interval preserves known gaps, overwritten samples and time beyond the end of the input as distinct states.
+
+`listen OUTPUT` opens a named PipeWire capture port, waits for the first complete packet, then saves that packet and its retained audio through the end of the capture block. Connect the intended source to the printed node with `pw-link`. The command uses the MegaPad native capture client and defaults to a 48 kHz source, a 480-frame capture block, three seconds of history, a queue of sixteen blocks and a 30-second wait. Set `--rate`, `--block`, `--history`, `--queue-frames`, `--node` and `--timeout` for the source. The capture closes before level measurement and file output. The station API also exposes individual timed blocks for a longer-running consumer.
+
+Each `.pktclip` is a ZIP file containing a JSON manifest and one ordinary PCM16 WAV per contiguous data span. The manifest gives each span's absolute index, length and PCM SHA-256. The station computes the sample count, peak, sum, sum of squares and number of full-scale samples from the recorded data. Mean and root mean square use those same samples. Replay advances across a gap on the original clock. A saved interval belongs to one clock, and a new epoch can have its own recording. Archives are published to new filenames so a retry preserves an earlier observation. [Recording format](../fantasy_engine/packet_recording.py)
+
+### Qualified request and reply
+
+At 48,000 frames per second, N0CALL-1 sent a 32-byte binary request to N0CALL-2. Dire Wolf 1.7 decoded it and delivered its exact bytes over a serial KISS endpoint. Only then did the peer submit the addressed 37-byte reply to Dire Wolf. Its transmitted audio crossed a private PipeWire graph into the ordinary MegaPad input and Akashic frame queue. The archive's received PCM matched every byte the input device delivered. Akashic and Dire Wolf independently decoded each saved clip once, with the expected addresses and payloads. Dire Wolf frame repair was disabled. [Exchange record and tool digests](evidence/packet-monitor-20261205/exchange.json)
+
+| Observation | Retained samples | Sample timestamp |
+| --- | ---: | --- |
+| [Generated request](evidence/packet-monitor-20261205/request.pktclip) | 23,760 | Last generated sample 23,759 on clock 31. Akashic replay completed the frame at 21,520. |
+| [Received reply](evidence/packet-monitor-20261205/reply.pktclip) | 72,960 | Original and replay completion both at 45,361 on clock 1. |
+| [External modem's request](evidence/packet-monitor-20261205/tnc-request.pktclip) | 0 | KISS supplied no sample index. The observation retains the port, frame and monotonic arrival time. |
+
+The interruption control delivered the generated request and the independent reply through the same guest input on a new clock. It withheld frames 16,400 through 17,359 inclusive, a 20 ms gap inside the request. The monitor retained 47,521 measured samples and the location of all 960 missing samples. Replay discarded the interrupted request and delivered the complete reply at sample 44,641. Dire Wolf decoded zero frames in the first WAV span and the same reply in the second. [Interrupted recording](evidence/packet-monitor-20261205/interruption.pktclip)
+
+Selector run `20261205-091739.306-7e13` passed the monitor commands, the offline serial regression, and the two-way qualification. It used Akashic `a06600a9`, MegaPad `647230ff`, LM1 `800cf80c` and the monitor implementation in the working tree over Fantasy Engine `e06aa379`. The two-way qualification took 5.0 seconds and peaked at 69 MiB. This is a software interoperability result. Sustained monitor deadlines, direct clocked guest playback and physical analog loopback have separate qualifications.
+
 ## Reproduction
 
 Use a workspace with sibling Fantasy Engine, Akashic, MegaPad and LM1 checkouts. Build the matching MegaPad native simulator and LM1 chiplet using their ordinary project builds. The LM1 qualification compares the binary's embedded source digest with the workspace sources and MegaPad link header. Install Dire Wolf with its `atest` and `gen_packets` tools on the path, or set `AKASHIC_DIREWOLF_ROOT` to a package prefix containing `usr/bin` and the extracted runtime libraries. To retain measurements, set `AKASHIC_RADIO_REPORT_DIR` to an existing directory in RAM.
