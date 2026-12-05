@@ -66,7 +66,7 @@ def until(lookup, explanation, processes=()):
 
 
 @contextmanager
-def graph(directory, wav, device, queue_frames, cap):
+def graph(directory, wav, device, queue_frames, cap, observe=None):
     env = {**os.environ, "XDG_RUNTIME_DIR": str(directory), "PIPEWIRE_RUNTIME_DIR": str(directory),
            "PIPEWIRE_REMOTE": "pipewire-0", "XDG_CONFIG_HOME": str(directory),
            "XDG_STATE_HOME": str(directory)}
@@ -80,7 +80,8 @@ def graph(directory, wav, device, queue_frames, cap):
         server = launch(["pipewire", "-c", str(CONFIG)])
         until(lambda: (directory/"pipewire-0").is_socket(), "private graph socket", [server])
         capture = held.enter_context(PipeWireCapture(device, name="mp64-capture", channels=1,
-                    max_block_frames=PERIOD, queue_frames=queue_frames, environment=env, helper=cap))
+                    max_block_frames=PERIOD, queue_frames=queue_frames, environment=env, helper=cap,
+                    observe=observe))
         player = launch(["pw-cat", "--playback", "--target", "0", "--latency", str(PERIOD),
                          "-P", '{ node.name = reference-player adapter.auto-port-config = '
                          '{ mode = dsp position = preserve } }', str(wav)])
@@ -122,7 +123,21 @@ def summarize(values):
             "mean": round(sum(values)/len(values))}
 
 
-def trial(directory, duration, *, recovery=False):
+class HandoffTrace:
+    def __init__(self):
+        self.pending = {}
+        self.rows = []
+
+    def observed(self, clock, first, sent_ns, received_ns):
+        self.pending[clock, first] = sent_ns, received_ns
+
+    def serviced(self, block, began, cpu_ns):
+        sent, received = self.pending.pop((block.clock, block.first))
+        assert 0 < sent <= received <= began
+        self.rows.append((sent - block.ready_ns, received - sent, began - received, cpu_ns))
+
+
+def trial(directory, duration, *, recovery=False, detailed=False):
     helper = workspace_root()/"megapad"/"host_audio"/"mp64-pw-capture"
     if not helper.exists() or not all(shutil.which(p) for p in ("pipewire", "pw-cat", "pw-link")):
         pytest.skip("build the MegaPad PipeWire capture client and install the PipeWire utilities")
@@ -133,7 +148,8 @@ def trial(directory, duration, *, recovery=False):
     g = guest_driver(station)
     device = g.machine.memory.mmio.audio_input
     packets, positions, gaps, wake, finish, work = [], [], [], [], [], []
-    missed = processed = 0
+    missed = processed = clock_next = 0
+    previous_clock = None
     interrupted = False
     heartbeat = 0
     ports = g.machine.chiplet_ports
@@ -141,7 +157,9 @@ def trial(directory, duration, *, recovery=False):
     queue_frames = PERIOD * (2 if recovery else 16)
     pcm_digest = hashlib.sha256()
     end = duration * RATE
-    with graph(directory, wav, device, queue_frames, helper) as capture:
+    handoffs = HandoffTrace() if detailed else None
+    observe = handoffs.observed if handoffs else None
+    with graph(directory, wav, device, queue_frames, helper, observe) as capture:
         until_wall = time.monotonic() + duration + 4
         while processed < end:
             if capture.error:
@@ -149,13 +167,17 @@ def trial(directory, duration, *, recovery=False):
             if time.monotonic() >= until_wall or not device.wait(2):
                 raise TimeoutError(f"input stopped at {processed} of {end} sample frames")
             began = time.monotonic_ns()
+            cpu_start = time.thread_time_ns() if detailed else 0
             n, gap = g.call("L-SERVICE", results=2)
             b = device.last
             assert b.frames == PERIOD and b.rate == RATE and b.channels == 1
-            assert gap == b.first - processed and gap >= 0
+            if b.clock != previous_clock:
+                clock_next, previous_clock = 0, b.clock
+            assert gap == b.first - clock_next and gap >= 0
             if gap:
                 gaps.append([processed, gap])
-            processed = b.first + b.frames
+            clock_next = b.first + b.frames
+            processed += gap + b.frames
             if n:
                 packets.append(g.read(station.storage, n))
                 positions.append(processed)
@@ -168,7 +190,10 @@ def trial(directory, duration, *, recovery=False):
                 assert ports.mailbox.pending_mask(0) & (1 << port)
                 ports.mailbox.acknowledge(0, port)
                 heartbeat += 1
+            cpu_ns = time.thread_time_ns() - cpu_start if detailed else 0
             done = time.monotonic_ns()
+            if handoffs:
+                handoffs.serviced(b, began, cpu_ns)
             pcm_digest.update(b.pcm)
             wake.append(began - b.ready_ns)
             finish.append(done - b.ready_ns)
@@ -196,11 +221,27 @@ def trial(directory, duration, *, recovery=False):
         stats["clean_pass"] = (not recovery and stats["packet_match"] and not gaps and not missed
                                and not device.lost and not capture.transport_dropped
                                and not capture.graph_xrun and not capture.restarts)
+        name = f"live-{duration}s" + ("-diagnostic" if detailed else "")
+        columns = ["wait", "service", "completion"]
+        trace_rows = zip(wake, work, finish)
+        if handoffs:
+            stages = ["graph_to_native_send", "socket_to_reader", "reader_to_guest", "service_cpu"]
+            columns.extend(stages)
+            stats["handoff_ns"] = {stage: summarize(values)
+                                  for stage, values in zip(stages, zip(*handoffs.rows))}
+            stats["late_handoffs"] = [
+                dict(block=i, completion_ns=finish[i], service_off_cpu_ns=work[i]-row[3],
+                     **dict(zip(stages, row)))
+                for i,row in enumerate(handoffs.rows) if finish[i] > 10_000_000]
+            assert all(sum(row[:3]) == wake[i] for i,row in enumerate(handoffs.rows))
+            trace_rows = ((*base, *rest) for base,rest in zip(trace_rows, handoffs.rows))
+        stats["trace_columns_ns"] = columns
         report_dir = os.environ.get("AKASHIC_RADIO_REPORT_DIR")
         if report_dir:
             import gzip, struct
-            trace = b"".join(struct.pack("<qqq", *row) for row in zip(wake, work, finish))
+            entry = struct.Struct("<" + "q" * len(columns))
+            trace = b"".join(entry.pack(*row) for row in trace_rows)
             stats["trace_sha256"] = hashlib.sha256(trace).hexdigest()
-            Path(report_dir, f"live-{duration}s.bin.gz").write_bytes(gzip.compress(trace, mtime=0))
-        record(f"live-{duration}s", stats)
+            Path(report_dir, f"{name}.bin.gz").write_bytes(gzip.compress(trace, mtime=0))
+        record(name, stats)
     return stats
