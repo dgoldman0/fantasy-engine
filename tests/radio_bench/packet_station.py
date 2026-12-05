@@ -119,32 +119,15 @@ class PacketMonitor:
         checked("PMON-EXTERNAL", err)
         return self._packet(obs)
 
-    def transmit(self, raw, *, clock=1, first=None, lead=12, trail=3, amplitude=12000, on_block=None):
-        self._put_frame(raw)
-        if first is None:
-            h = self.histories["tx"]
-            first = self.field(h, "HISTORY.END") if self.field(h, "HISTORY.CLOCK") == clock else 0
-        checked("PMON-TX-START", self.g.call("PMON-TX-START", self.payload, len(raw), lead, trail,
-                                             amplitude, first, clock, self.instance))
-        while True:
-            block, obs, err = self.g.call("PMON-TX-NEXT", time.monotonic_ns(), self.instance, results=3)
-            checked("PMON-TX-NEXT", err)
-            if block and on_block:
-                on_block(self.g.read(self.field(block, "SAMPLE.DATA"), self.field(block, "SAMPLE.BYTES")))
-            if obs:
-                return self._packet(obs)
-
-    def _events(self, observe=None):
+    def _events(self):
         while True:
             obs, err = self.g.call("PMON-RX-NEXT", time.monotonic_ns(), self.instance, results=2)
             checked("PMON-RX-NEXT", err)
             if not obs:
                 return
-            if observe is not None:
-                observe(obs)
             yield self._packet(obs)
 
-    def receive_pcm(self, pcm, first, clock=1, *, observe=None):
+    def receive_pcm(self, pcm, first, clock=1):
         if len(pcm) % 2:
             raise ValueError("incomplete PCM16 sample")
         events = []
@@ -153,32 +136,8 @@ class PacketMonitor:
             self.g.machine.memory.write_bytes(self.pcm, block)
             checked("PMON-FEED", self.g.call("PMON-FEED", self.pcm, len(block), first+start//2,
                                             clock, self.instance))
-            events.extend(self._events(observe))
+            events.extend(self._events())
         return events
-
-    def receive_device(self):
-        status = self.g.call("PMON-CAPTURE", self.instance)
-        if status == 1:
-            return None
-        checked("PMON-CAPTURE", status)
-        return list(self._events())
-
-    def captured_blocks(self, capture, timeout):
-        """Wait for inputs on an independently clocked capture until the wall-time limit."""
-        if timeout <= 0:
-            raise ValueError("capture timeout must be positive")
-        device = self.g.machine.memory.mmio.audio_input
-        deadline = time.monotonic() + timeout
-        while (remaining := deadline - time.monotonic()) > 0:
-            if capture.error:
-                raise capture.error
-            if not capture.started.wait(min(remaining, 0.25)):
-                continue
-            if device.wait(min(max(0, deadline-time.monotonic()), 0.25)):
-                events = self.receive_device()
-                if events is not None:
-                    yield device.last, events
-        raise TimeoutError("timed input did not complete before the capture deadline")
 
     def _observation(self, packet):
         if packet is None:

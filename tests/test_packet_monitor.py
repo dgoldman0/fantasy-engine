@@ -7,7 +7,7 @@ import zipfile
 
 import pytest
 
-from radio_bench.packet_monitor import main
+from radio_bench.packet_monitor import main, transmit_file
 from radio_bench.packet_recording import Recording
 from radio_bench.packet_station import PacketMonitor, open_guest, replay
 
@@ -42,8 +42,9 @@ def test_operator_can_transmit_inspect_export_receive_and_replay(tmp_path, capsy
 def test_gap_replay_retention_restart_and_external_modem(tmp_path):
     g = open_guest()
     monitor = PacketMonitor(g, 48000, 96000)
-    first = monitor.transmit(RAW, clock=29)
-    second = monitor.transmit(RAW+b"/2", clock=29)
+    transmit_file(monitor, RAW, tmp_path/"one", clock=29)
+    transmit_file(monitor, RAW+b"/2", tmp_path/"two", clock=29)
+    first, second = (Recording.load(tmp_path/name).packet for name in ("one", "two"))
     tx = monitor.clip("tx", 29, 0, second.sample+1, second)
     pcm = tx.spans[0].pcm
     gap = (first.sample//2, first.sample//2+731)
@@ -114,8 +115,9 @@ def test_listen_command_takes_the_first_frame_from_the_guest_device(tmp_path, mo
     g = open_guest()
     from host_audio import pipewire
     with PacketMonitor(g, 48000, 48000) as sender:
-        event = sender.transmit(RAW)
-        audio = sender.clip("tx", 1, 0, event.sample+1).spans[0].pcm
+        transmit_file(sender, RAW, tmp_path/"source")
+        clip = Recording.load(tmp_path/"source")
+        event, audio = clip.packet, clip.spans[0].pcm
     stopped = []
     class RecordedSource:
         error = None
@@ -168,8 +170,9 @@ def test_overlapping_packet_triggers_survive_to_end_of_file(tmp_path):
     import wave
 
     with PacketMonitor(open_guest(), 48000, 96000) as source:
-        source.transmit(RAW, clock=5)
-        tail = source.transmit(RAW+b"/second", clock=5)
+        transmit_file(source, RAW, tmp_path/"first", clock=5)
+        transmit_file(source, RAW+b"/second", tmp_path/"second", clock=5)
+        tail = Recording.load(tmp_path/"second").packet
         data = source.clip("tx", 5, 0, tail.sample+1).spans[0].pcm
     recording = tmp_path/"both.wav"
     with wave.open(str(recording), "wb") as wav:
