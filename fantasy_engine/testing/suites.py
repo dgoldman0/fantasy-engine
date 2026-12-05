@@ -30,6 +30,7 @@ LAUNCH_VARIABLES = frozenset(("MEGAPAD_ROOT", "LM1_ROOT", "AKASHIC_E2FSPROGS_TOO
 # These qualifications boot stations from the selected component checkouts.
 PACKET_STATION_TESTS = frozenset((
     "tests/test_packet_exchange.py", "tests/test_packet_rate_conversion.py",
+    "tests/test_packet_receiver_timing.py",
     "tests/test_direwolf_audio.py", "tests/test_direwolf_kiss.py",
 ))
 
