@@ -1,15 +1,14 @@
-"""A headless two-way station using the public Akashic modem, frame port and histories."""
+"""Connect host test fixtures to the Akashic guest monitor and inspect its output."""
 
 from contextlib import ExitStack
 import sys
 import time
 
 from .packet_recording import Levels, Packet, Recording, Span
-from .workspace import workspace_root
+from fantasy_engine.workspace import workspace_root
 
 
-ROOTS = ("audio/input.f", "signal/afsk1200-rx.f", "signal/afsk1200-tx.f",
-         "signal/sample-history.f", "signal/levels.f", "net/ax25-ui.f", "net/packet-observe.f")
+ROOTS = ("radio/packet-monitor.f", "signal/levels.f", "net/ax25-ui.f")
 MASK = (1 << 64) - 1
 SPAN_KINDS = ("data", "gap", "expired", "pending", "other-clock")
 
@@ -37,19 +36,24 @@ class PacketMonitor:
         self._storage = ExitStack()
         if rate <= 0 or block_frames <= 0 or any(not 0 <= value <= MASK for value in (port, source)):
             raise ValueError("invalid station geometry or provenance")
-        history_room = g.call("HISTORY-BYTES", history_frames)
-        corr_room = g.call("AFSK-RX-RING-BYTES", rate)
-        if not history_room or not corr_room:
-            raise ValueError("unsupported retention or modem sample rate")
         if frame_room is None:
-            # Four addresses, control, extended PID and the profile's information field.
-            frame_room = 4*g.call("AX25-ADDRESS-SIZE") + 3 + g.call("AX25-UI-N1")
+            frame_room = g.call("AX25-UI-MAX-BYTES")
         if frame_room <= 0 or not g.call("OBSERVATION-BYTES", frame_room):
             raise ValueError("invalid frame capacity")
         self.rate, self.block_frames, self.frame_room = rate, block_frames, frame_room
         self.port, self.source = port, source
         try:
-            self._allocate(history_frames, history_room, corr_room)
+            self.instance, err = g.call("PMON-NEW", rate, frame_room, history_frames, block_frames, results=2)
+            checked("PMON-NEW", err)
+            self._storage.callback(g.call, "PMON-FREE", self.instance, results=0)
+            g.call("PMON-ORIGIN!", port, source, self.instance, results=0)
+            self.histories = {d: g.call(word, self.instance) for d, word in
+                              (("rx", "PMON-RX-HISTORY"), ("tx", "PMON-TX-HISTORY"))}
+            self.pcm = self._reserve(2*block_frames)
+            self.payload = self._reserve(frame_room)
+            self.ui = self._reserve(g.call("AX25-UI-SIZE"))
+            self.callbuf = self._reserve(6)
+            self.meter = self._reserve(g.call("S16-METER-SIZE"))
         except BaseException:
             self.close()
             raise
@@ -70,45 +74,13 @@ class PacketMonitor:
     def __exit__(self, *exc):
         self.close()
 
-    def _allocate(self, history_frames, history_room, corr_room):
-        g = self.g
-        def reserve(size):
-            address = g.reserve(size)
-            self._storage.callback(g.call, "FREE", address, results=0)
-            return address
-        def record(word):
-            return reserve(g.call(word))
-        self.pcm = reserve(2*self.block_frames)
-        self.block = record("SAMPLE-BLOCK-SIZE")
-        self.streams, self.histories = {}, {}
-        for direction in ("tx", "rx"):
-            self.streams[direction] = record("SAMPLE-STREAM-SIZE")
-            checked("AUDIO-IN-INIT", g.call("AUDIO-IN-INIT", self.streams[direction]))
-            h = self.histories[direction] = reserve(history_room)
-            checked("HISTORY-INIT", g.call("HISTORY-INIT", history_frames, h, history_room))
-        self.rx, self.tx = record("AFSK-RX-SIZE"), record("AFSK-TX-SIZE")
-        checked("AFSK-RX-INIT", g.call("AFSK-RX-INIT", reserve(self.frame_room), self.frame_room,
-                                       reserve(corr_room), corr_room, self.rate, self.rx))
-        self.payload = reserve(self.frame_room)
-        self.desc = record("FRAME-DESC-SIZE")
-        self.obs_room = g.call("OBSERVATION-BYTES", self.frame_room)
-        self.obs = reserve(self.obs_room)
-        queue_room = g.call("FRAME-PORT-BYTES", 1)
-        self.queue = reserve(queue_room)
-        checked("FRAME-PORT-INIT", g.call("FRAME-PORT-INIT", 6, 1, self.queue, queue_room))
-        self.ui, self.callbuf = record("AX25-UI-SIZE"), reserve(6)
-        self.meter = record("S16-METER-SIZE")
+    def _reserve(self, size):
+        address = self.g.reserve(size)
+        self._storage.callback(self.g.call, "FREE", address, results=0)
+        return address
 
     def field(self, rec, name):
         return self.g.call("@", self.g.call(name, rec)) & MASK
-
-    def _publish(self, direction, frames, first, clock):
-        if not 0 <= clock <= MASK or not 0 <= first <= MASK - frames:
-            raise ValueError("sample interval outside the source clock")
-        g, stream = self.g, self.streams[direction]
-        if self.field(stream, "SAMPLE.CLOCK") != clock or self.field(stream, "SAMPLE.RATE") == 0:
-            checked("SAMPLE-INIT", g.call("SAMPLE-INIT", 16, 1, 0, self.rate, clock, stream))
-        checked("SAMPLE-PUBLISH", g.call("SAMPLE-PUBLISH", self.pcm, 2*frames, first, stream, self.block))
 
     def _addresses(self, data, size):
         g = self.g
@@ -122,24 +94,16 @@ class PacketMonitor:
             return f"{call}-{ssid}" if ssid else call
         return name(path + g.call("AX25-ADDRESS-SIZE")), name(path)
 
-    def _observe(self, data, size, direction, port, source, arrival_ns, clock=None, sample=None):
+    def _packet(self, obs):
         g = self.g
-        checked("FRAME-INIT", g.call("FRAME-INIT", data, size, port, source, arrival_ns, self.desc))
-        if sample is not None:
-            g.call("FRAME-SAMPLE!", sample, clock, self.desc, results=0)
-        checked("FRAME-OFFER", g.call("FRAME-OFFER", self.desc, self.queue))
-        frame, n, status = g.call("FRAME-TAKE", self.frame_room, self.queue, results=3)
-        checked("FRAME-TAKE", status)
-        _, status = g.call("PACKET-OBSERVE", frame, int(direction == "tx"), self.obs, self.obs_room, results=2)
-        checked("PACKET-OBSERVE", status)
-        data = self.field(self.obs, "FRAME.DATA")
+        data, n = self.field(obs, "FRAME.DATA"), self.field(obs, "FRAME.LENGTH")
         sender, dest = self._addresses(data, n)
-        sampled = self.field(self.obs, "FRAME.SAMPLED?")
-        return Packet(("rx", "tx")[self.field(self.obs, "OBS.DIRECTION")], g.read(data, n),
-                      self.field(self.obs, "FRAME.PORT"), self.field(self.obs, "FRAME.SOURCE"),
-                      self.field(self.obs, "FRAME.ARRIVAL-NS"),
-                      self.field(self.obs, "FRAME.SAMPLE-CLOCK") if sampled else None,
-                      self.field(self.obs, "FRAME.SAMPLE-INDEX") if sampled else None, sender, dest)
+        sampled = self.field(obs, "FRAME.SAMPLED?")
+        return Packet(("rx", "tx")[self.field(obs, "OBS.DIRECTION")], g.read(data, n),
+                      self.field(obs, "FRAME.PORT"), self.field(obs, "FRAME.SOURCE"),
+                      self.field(obs, "FRAME.ARRIVAL-NS"),
+                      self.field(obs, "FRAME.SAMPLE-CLOCK") if sampled else None,
+                      self.field(obs, "FRAME.SAMPLE-INDEX") if sampled else None, sender, dest)
 
     def _put_frame(self, raw):
         if len(raw) > self.frame_room:
@@ -151,71 +115,52 @@ class PacketMonitor:
         if direction not in self.histories or any(not 0 <= v <= MASK for v in (port, source, arrival_ns)):
             raise ValueError("invalid external packet metadata")
         self._put_frame(raw)
-        return self._observe(self.payload, len(raw), direction, port, source, arrival_ns)
+        obs, err = self.g.call("PMON-EXTERNAL", self.payload, len(raw), int(direction == "tx"),
+                               port, source, arrival_ns, self.instance, results=2)
+        checked("PMON-EXTERNAL", err)
+        return self._packet(obs)
 
     def transmit(self, raw, *, clock=1, first=None, lead=12, trail=3, amplitude=12000):
-        g = self.g
         self._put_frame(raw)
-        stream = self.streams["tx"]
         if first is None:
-            first = self.field(stream, "SAMPLE.NEXT") if self.field(stream, "SAMPLE.CLOCK") == clock else 0
-        checked("AFSK-TX-START", g.call("AFSK-TX-START", self.payload, len(raw), lead, trail, self.rate,
-                                        amplitude, self.tx))
-        cursor = first
+            h = self.histories["tx"]
+            first = self.field(h, "HISTORY.END") if self.field(h, "HISTORY.CLOCK") == clock else 0
+        checked("PMON-TX-START", self.g.call("PMON-TX-START", self.payload, len(raw), lead, trail,
+                                             amplitude, first, clock, self.instance))
         while True:
-            n = g.call("AFSK-TX-READ", self.pcm, self.block_frames, self.tx)
-            if n:
-                self._publish("tx", n, cursor, clock)
-                checked("HISTORY-PUSH", g.call("HISTORY-PUSH", self.block, self.histories["tx"]))
-                cursor += n
-            if n < self.block_frames:
-                break
-        return self._observe(self.payload, len(raw), "tx", self.port, self.source,
-                             time.monotonic_ns(), clock, cursor-1)
+            _, obs, err = self.g.call("PMON-TX-NEXT", time.monotonic_ns(), self.instance, results=3)
+            checked("PMON-TX-NEXT", err)
+            if obs:
+                return self._packet(obs)
 
-    def _receive_block(self):
-        g = self.g
-        if self.field(self.block, "SAMPLE.RATE") != self.rate:
-            raise ValueError("input sample rate differs from the configured modem")
-        checked("HISTORY-PUSH", g.call("HISTORY-PUSH", self.block, self.histories["rx"]))
-        frames = self.field(self.block, "SAMPLE.FRAMES")
-        first = self.field(self.block, "SAMPLE.FIRST")
-        clock = self.field(self.block, "SAMPLE.CLOCK")
-        events = []
-        offset = 0
-        while offset < frames:
-            n, status = g.call("AFSK-RX-BLOCK", self.block, offset, self.rx, results=2)
-            checked("AFSK-RX-BLOCK", status)
-            if not n:
-                raise RuntimeError("receiver made no progress on a released buffer")
-            offset += n
-            if g.call("FRAME-BUFFER-READY?", self.rx):
-                data, size = g.call("FRAME-BUFFER@", self.rx, results=2)
-                try:
-                    events.append(self._observe(data, size, "rx", self.port, self.source,
-                                                time.monotonic_ns(), clock, first+offset-1))
-                finally:
-                    g.call("HDLC-RELEASE", self.rx, results=0)
-        return events
+    def _events(self, observe=None):
+        while True:
+            obs, err = self.g.call("PMON-RX-NEXT", time.monotonic_ns(), self.instance, results=2)
+            checked("PMON-RX-NEXT", err)
+            if not obs:
+                return
+            if observe is not None:
+                observe(obs)
+            yield self._packet(obs)
 
-    def receive_pcm(self, pcm, first, clock=1):
+    def receive_pcm(self, pcm, first, clock=1, *, observe=None):
         if len(pcm) % 2:
             raise ValueError("incomplete PCM16 sample")
         events = []
         for start in range(0, len(pcm), 2*self.block_frames):
             block = pcm[start:start+2*self.block_frames]
             self.g.machine.memory.write_bytes(self.pcm, block)
-            self._publish("rx", len(block)//2, first+start//2, clock)
-            events.extend(self._receive_block())
+            checked("PMON-FEED", self.g.call("PMON-FEED", self.pcm, len(block), first+start//2,
+                                            clock, self.instance))
+            events.extend(self._events(observe))
         return events
 
     def receive_device(self):
-        """Take one capture block. None means empty; an empty list means serviced."""
-        status = self.g.call("AUDIO-IN-READ", self.pcm, 2*self.block_frames, self.streams["rx"], self.block)
+        status = self.g.call("PMON-CAPTURE", self.instance)
         if status == 1:
             return None
-        checked("AUDIO-IN-READ", status)
-        return self._receive_block()
+        checked("PMON-CAPTURE", status)
+        return list(self._events())
 
     def captured_blocks(self, capture, timeout):
         """Wait for inputs on an independently clocked capture until the wall-time limit."""

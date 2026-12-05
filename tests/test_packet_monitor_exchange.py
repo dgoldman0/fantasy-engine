@@ -8,8 +8,8 @@ import time
 
 import pytest
 
-from fantasy_engine.packet_recording import Recording, wave_bytes
-from fantasy_engine.packet_station import PacketMonitor, ROOTS, replay
+from radio_bench.packet_recording import Recording, wave_bytes
+from radio_bench.packet_station import PacketMonitor, ROOTS, replay
 from fantasy_engine.workspace import workspace_root
 from radio_leviathan import boot_station
 from radio_live import graph

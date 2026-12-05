@@ -7,9 +7,9 @@ import zipfile
 
 import pytest
 
-from fantasy_engine.packet_monitor import main
-from fantasy_engine.packet_recording import Recording
-from fantasy_engine.packet_station import PacketMonitor, open_guest, replay
+from radio_bench.packet_monitor import main
+from radio_bench.packet_recording import Recording
+from radio_bench.packet_station import PacketMonitor, open_guest, replay
 
 
 # Destination APRS, source N0CALL-1, UI, PID F0, then binary information.
@@ -81,7 +81,7 @@ def test_guest_buffers_released_after_partial_allocation_and_close(monkeypatch):
     allocated, freed = [], []
     original_reserve, original_call = g.reserve, g.call
     def reserve(size):
-        if len(allocated) == 5:
+        if len(allocated) == 2:
             raise MemoryError("injected exhaustion")
         addr = original_reserve(size)
         allocated.append(addr)
@@ -101,7 +101,7 @@ def test_guest_buffers_released_after_partial_allocation_and_close(monkeypatch):
         assert monitor.receive_pcm(b"\x00\x00", 0) == []
     released = len(freed)
     monitor.close()
-    assert len(freed) == released and released > 5
+    assert len(freed) == released and released > 2
     with pytest.raises(RuntimeError, match="closed"):
         monitor.receive_pcm(b"\x00\x00", 1)
 
@@ -109,7 +109,7 @@ def test_guest_buffers_released_after_partial_allocation_and_close(monkeypatch):
 def test_listen_command_takes_the_first_frame_from_the_guest_device(tmp_path, monkeypatch):
     from threading import Event
     import time
-    from fantasy_engine import packet_monitor as command
+    from radio_bench import packet_monitor as command
 
     g = open_guest()
     from host_audio import pipewire

@@ -5,7 +5,7 @@ import struct
 
 import pytest
 
-from fantasy_engine.radio_channel import AudioCapture
+from radio_bench.channel import AudioCapture
 from radio_stations import Station, receive, transmit
 
 

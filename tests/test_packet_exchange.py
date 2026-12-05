@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from fantasy_engine.radio_channel import AudioCapture
+from radio_bench.channel import AudioCapture
 from radio_leviathan import boot_station
 from radio_stations import Station, control_pcm, digest, numbered, receive, record, reset_clock, transmit
 

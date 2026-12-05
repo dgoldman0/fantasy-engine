@@ -1,25 +1,16 @@
-# Offline packet-radio qualification
+# Packet-radio development bench
 
 Two separately initialized Leviathan stations exchange binary AX.25 UI frames through an audio channel. Each station boots KDOS on its own MegaPad runtime, reads the identification record of its attached LM1, boots an assembled LM1 mailbox program and receives its reply. The radio code runs on MegaPad. Only mono signed PCM, the receiver rate and the block position cross the simulated audio link. Each receiving guest finds the flags, checks the frame and publishes its bytes to its own whole-frame queue.
 
-## Operate a persistent APRS station
+## Exercise APRS on simulated station disks
 
-Run these commands from the Fantasy Engine checkout with its matching Akashic and MegaPad checkouts alongside it. Each station owns a dedicated MegaPad filesystem image. The command holds an exclusive image lock while its guest is active. Supply the same callsign when reopening an image. Choose the image size and a new path during initialization. An existing image stays intact if initialization is attempted again.
+Akashic’s `docs/communications/aprs-station.md` describes the KDOS operator interface. The coordinated test opens independent sender and receiver disk images, passes the bytes from each guest UART to the other, discards the first acknowledgement and reopens the volumes. The final comparison reads the callsigns, text, exact frame bytes and attempt history printed by KDOS. Run it from this checkout with the corresponding Akashic and MegaPad worktrees selected.
 
 ```sh
-python3 -m fantasy_engine.aprs_station sender.img --call N0CALL-14 init --size-mib 4
-python3 -m fantasy_engine.aprs_station receiver.img --call NOCALL init --size-mib 4
-python3 -m fantasy_engine.aprs_station sender.img --call N0CALL-14 queue NOCALL "Testing" --ttl 600 --retry 30
-python3 -m fantasy_engine.aprs_station sender.img --call N0CALL-14 send > request.kiss
-python3 -m fantasy_engine.aprs_station receiver.img --call NOCALL receive < request.kiss > reply.kiss
-python3 -m fantasy_engine.aprs_station sender.img --call N0CALL-14 receive < reply.kiss
-python3 -m fantasy_engine.aprs_station receiver.img --call NOCALL list inbox
-python3 -m fantasy_engine.aprs_station sender.img --call N0CALL-14 show 1
+python3 -m fantasy_engine.testing run --set outside test_aprs_operator.py
 ```
 
-The example assigns an APRS message number automatically, gives the message a lifetime of 600 seconds, and allows another attempt after 30 seconds. `send` writes one due data frame to standard output and records local handoff after the output stream accepts and flushes every byte. If that write breaks, the attempt remains unknown. Invoke `send` again after the retry deadline to service it. `receive` accepts binary KISS frames on standard input and writes peer replies on standard output. The `--port` option selects KISS logical port 0 through 15. The default is port 0. These commands also work with recorded KISS files, as in the example.
-
-`list inbox` and `list outbox` emit a JSON object per message, including its original AX.25 frame in hexadecimal. `show ID` adds the individual attempts. `expire` processes expiry while disconnected, and `usage` reports checked page bytes, segment bytes, root reserve and byte limit. All deadlines use UTC Unix seconds. For a controlled exchange, place `--now SECONDS` before the subcommand. The duplicate window defaults to 86,400 seconds from first receipt. Use `--remember SECONDS` to select another window for new arrivals. The guest API and storage limits are documented in Akashic’s `docs/communications/aprs-station.md`.
+The Akashic component regressions cover a three-byte write followed by disconnection, withheld acknowledgement on a full filesystem, duplicate messages, receive-only operation and offline expiry. The independent audio and reference-modem checks below qualify the other links.
 
 ## Reference exchange
 
@@ -32,7 +23,7 @@ N0CALL-1 and N0CALL-2 each send ten numbered frames. Each payload includes a zer
 | 44,100 Hz | N0CALL-1 | 17–141988 | 262202 | 10/10 | 10/10 | 10/10 |
 | 44,100 Hz | N0CALL-2 | 48–142019 | 262203 | 10/10 | 10/10 | 10/10 |
 
-The channel generates independent uniform noise samples across the discrete baseband, from DC to half the sample rate. It scales the noise against the clean audio in the active interval, rounds and saturates each delivered sample, then measures signal energy divided by delivered error energy over the same interval. All four captures measured 18.000 dB to three decimal places. The fixture records the SHA-256 of each noisy PCM stream and the corresponding packet bytes after independent decoding. The tests regenerate the recordings in RAM. [Frozen fixture identities](../tests/fixtures/packet-audio.json)
+The channel generates independent uniform noise samples across the discrete baseband, from DC to half the sample rate. It scales the noise against the clean audio in the active interval, rounds and saturates each delivered sample, then measures signal energy divided by delivered error energy over the same interval. All four captures measured 18.000 dB to three decimal places. The fixture records the SHA-256 of each noisy PCM stream and the corresponding packet bytes after independent decoding. The tests regenerate the recordings in RAM. [Frozen fixture identities](../../tests/fixtures/packet-audio.json)
 
 ## Independent modem and TNC
 
@@ -66,7 +57,7 @@ Each recording begins with the ten numbered packets from N0CALL-1 and appends a 
 
 The core has 100,000 cycles per 1 ms callback and 1,000,000 per 10 ms callback. A block misses its individual budget when its measured work exceeds that allowance. The serial scheduling calculation releases one block per period and permits work to start as soon as the block and core are both available. It carries unfinished work forward, and discards idle time before a block arrives. Peak lateness gives the largest accumulated delay beyond a deadline in that replay. The guest still processes the entire recording so the test can compare every packet, its completion sample and the final sample count.
 
-All eight replays delivered the same eleven addressed packets once, in order, at the exact completion samples recorded by the hosted station. The four 48 kHz replays each covered 5.18 seconds and the four 44.1 kHz replays each covered 5.19 seconds. The empty guest counter bracket took 25 cycles. The table includes that cost. [Reference waveforms and completion samples](../tests/fixtures/packet-receiver-timing.json)
+All eight replays delivered the same eleven addressed packets once, in order, at the exact completion samples recorded by the hosted station. The four 48 kHz replays each covered 5.18 seconds and the four 44.1 kHz replays each covered 5.19 seconds. The empty guest counter bracket took 25 cycles. The table includes that cost. [Reference waveforms and completion samples](../../tests/fixtures/packet-receiver-timing.json)
 
 | Rate | Callback | Audio | Blocks | Mean core use | Worst block, cycles | Blocks over budget | Deadlines missed including carry |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
@@ -119,7 +110,7 @@ The live selector run `20261205-075236.089-a199` used the bridges committed in M
 
 The physical analog-input trial remains open.
 
-## Two-way packet monitor
+## Two-way packet monitor on the bench
 
 Akashic can retain the actual waveform it generated for a packet and the samples its receiver saw. A recording identifies the local direction, port, source, sample clock, and half-open interval. An observed frame also carries its complete bytes and the monotonic time at which the station observed it. The transmit timestamp identifies the last generated sample, including closing flags. The receive timestamp identifies the sample that completed the frame. A serial KISS observation retains the modem's frame bytes and the host observation time.
 
@@ -128,16 +119,16 @@ Akashic can retain the actual waveform it generated for a packet and the samples
 From the Fantasy Engine checkout, inspect the saved request and reply, replay the interruption through Akashic, or export individual WAV spans for a second decoder.
 
 ```sh
-python3 -m fantasy_engine.packet_monitor inspect docs/evidence/packet-monitor-20261205/request.pktclip docs/evidence/packet-monitor-20261205/reply.pktclip
-python3 -m fantasy_engine.packet_monitor replay docs/evidence/packet-monitor-20261205/interruption.pktclip
-python3 -m fantasy_engine.packet_monitor export docs/evidence/packet-monitor-20261205/request.pktclip request-audio
+PYTHONPATH=tests python3 -m radio_bench.packet_monitor inspect dev/radio/evidence/packet-monitor-20261205/request.pktclip dev/radio/evidence/packet-monitor-20261205/reply.pktclip
+PYTHONPATH=tests python3 -m radio_bench.packet_monitor replay dev/radio/evidence/packet-monitor-20261205/interruption.pktclip
+PYTHONPATH=tests python3 -m radio_bench.packet_monitor export dev/radio/evidence/packet-monitor-20261205/request.pktclip request-audio
 ```
 
 `transmit FRAME_HEX OUTPUT` runs the guest Bell 202 transmitter and saves the resulting clip. The frame runs from the destination address through the information field. `receive FILE.wav DIRECTORY` runs the guest receiver and saves each complete frame with up to 2.75 seconds of preceding audio and 0.05 seconds of following audio by default. The input is mono signed PCM16. Choose retention, pre-roll and post-roll in frames with `--history`, `--before` and `--after`. To inspect an interval where the receiver produced no packet, add `--window FIRST END`. The saved interval preserves known gaps, overwritten samples and time beyond the end of the input as distinct states.
 
 `listen OUTPUT` opens a named PipeWire capture port, waits for the first complete packet, then saves that packet and its retained audio through the end of the capture block. Connect the intended source to the printed node with `pw-link`. The command uses the MegaPad native capture client and defaults to a 48 kHz source, a 480-frame capture block, three seconds of history, a queue of sixteen blocks and a 30-second wait. Set `--rate`, `--block`, `--history`, `--queue-frames`, `--node` and `--timeout` for the source. The capture closes before level measurement and file output. The station API also exposes individual timed blocks for a longer-running consumer.
 
-Each `.pktclip` is a ZIP file containing a JSON manifest and one ordinary PCM16 WAV per contiguous data span. The manifest gives each span's absolute index, length and PCM SHA-256. The station computes the sample count, peak, sum, sum of squares and number of full-scale samples from the recorded data. Mean and root mean square use those same samples. Replay advances across a gap on the original clock. A saved interval belongs to one clock, and a new epoch can have its own recording. Archives are published to new filenames so a retry preserves an earlier observation. [Recording format](../fantasy_engine/packet_recording.py)
+Each `.pktclip` is a ZIP file containing a JSON manifest and one ordinary PCM16 WAV per contiguous data span. The manifest gives each span's absolute index, length and PCM SHA-256. The station computes the sample count, peak, sum, sum of squares and number of full-scale samples from the recorded data. Mean and root mean square use those same samples. Replay advances across a gap on the original clock. A saved interval belongs to one clock, and a new epoch can have its own recording. Archives are published to new filenames so a retry preserves an earlier observation. [Recording format](../../tests/radio_bench/packet_recording.py)
 
 ### Qualified request and reply
 

@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from fantasy_engine.radio_channel import AudioCapture
+from radio_bench.channel import AudioCapture
 from fantasy_engine.workspace import workspace_root
 
 if not (workspace_root()/"akashic"/"local_testing").is_dir():

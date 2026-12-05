@@ -1,5 +1,5 @@
 """Check the guest serial transport against a live offline Dire Wolf TNC."""
-from fantasy_engine.radio_channel import AudioCapture
+from radio_bench.channel import AudioCapture
 from radio_reference import Reference
 from radio_stations import Station, digest, receive, record
 from radio_tnc import exchange

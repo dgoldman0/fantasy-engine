@@ -2,7 +2,7 @@ import math
 import struct
 
 import pytest
-from fantasy_engine.radio_channel import AudioCapture
+from radio_bench.channel import AudioCapture
 
 
 def test_timing_noise_and_clipping():

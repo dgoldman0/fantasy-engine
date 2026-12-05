@@ -1,4 +1,4 @@
-"""Transmit a frame, inspect a recording, or replay packet audio through Akashic."""
+"""Drive host WAV files, PipeWire ports and evidence archives for radio qualification."""
 
 import argparse
 from collections import deque
@@ -56,7 +56,7 @@ def _receive(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="python3 -m fantasy_engine.packet_monitor", description=__doc__)
+    parser = argparse.ArgumentParser(prog="radio_bench.packet_monitor", description=__doc__)
     subs = parser.add_subparsers(dest="command", required=True)
     tx = subs.add_parser("transmit", help="modulate AX.25 frame bytes and save the transmitted clip")
     tx.add_argument("frame", help="hexadecimal octets, from destination address through information")

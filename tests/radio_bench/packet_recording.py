@@ -1,4 +1,4 @@
-"""Portable packet observations with indexed, lossless mono PCM16 spans."""
+"""The radio bench archive of packet observations and indexed, lossless PCM16 spans."""
 
 from __future__ import annotations
 
