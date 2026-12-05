@@ -30,7 +30,8 @@ LAUNCH_VARIABLES = frozenset(("MEGAPAD_ROOT", "LM1_ROOT", "AKASHIC_E2FSPROGS_TOO
 # These qualifications boot stations from the selected component checkouts.
 PACKET_STATION_TESTS = frozenset((
     "tests/test_packet_exchange.py", "tests/test_packet_rate_conversion.py",
-    "tests/test_packet_receiver_timing.py",
+    "tests/test_packet_receiver_timing.py", "tests/test_packet_live_loopback.py",
+    "tests/test_packet_live_gap.py", "tests/test_packet_live_cycles.py",
     "tests/test_direwolf_audio.py", "tests/test_direwolf_kiss.py",
 ))
 
@@ -42,6 +43,9 @@ PACKET_STATION_TESTS = frozenset((
 OUTSIDE_RELEASE: frozenset[str] = frozenset((
     *("fantasy-engine:" + name for name in PACKET_STATION_TESTS),
     "akashic:local_testing/test_packet_modem_cycles.py",
+    "akashic:local_testing/test_audio_capture_blocks.py",
+    "megapad:tests/test_audio_input.py",
+    "megapad:tests/test_pipewire_capture_clock.py",
     # Sound Lab, Observatory and Worlds
     "akashic:local_testing/test_soundlab_fields.py",
     "akashic:local_testing/test_soundlab_prompt_restore.py",

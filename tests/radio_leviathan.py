@@ -16,7 +16,7 @@ from lm1.image import build
 from lm1.word import tag_fixnum
 
 
-def boot_station(call, ssid, rate, *, clock):
+def boot_station(call, ssid, rate, *, clock, roots=()):
     megapad = workspace_root()/"megapad"
     library = chiplet.LIBRARY
     assert chiplet.built_digest(library) == chiplet.source_digest(megapad), (
@@ -28,7 +28,7 @@ def boot_station(call, ssid, rate, *, clock):
     load_sources(machine, [("kdos.f", (megapad/"kdos.f").read_bytes()),
                            ("chiplet.f", (megapad/"chiplet.f").read_bytes()),
                            ("userland", b"ENTER-USERLAND\n")], 5_000_000)
-    station = Station(call, ssid, rate, clock=clock, booted=machine)
+    station = Station(call, ssid, rate, clock=clock, booted=machine, roots=roots)
     g = station.g
     assert g.call("CHIP-PRESENT?", 0) and g.call("CHIP-ID@", 0, 0) == 0x4348495000000001
     # This LM1 image rings its host after boot and on each received doorbell.
