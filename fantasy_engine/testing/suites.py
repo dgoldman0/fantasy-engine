@@ -26,12 +26,20 @@ from ..workspace import FANTASY_ENGINE_ROOT, workspace_root
 LAUNCH_VARIABLES = frozenset(("MEGAPAD_ROOT", "LM1_ROOT", "AKASHIC_E2FSPROGS_TOOL_DIR",
                               "AKASHIC_EXT4_BACKEND"))
 
+# The amateur-radio Practice develops alongside the five first-release Practices.
+# These qualifications boot stations from the selected component checkouts.
+PACKET_STATION_TESTS = frozenset((
+    "tests/test_packet_exchange.py", "tests/test_packet_rate_conversion.py",
+    "tests/test_direwolf_audio.py", "tests/test_direwolf_kiss.py",
+))
+
 # Units for what the first release leaves out (decision 35): Sound Lab,
 # Observatory and Worlds, audio output and the sound synthesis libraries,
 # and data graphics, the plots, waveforms and instruments of the rich
 # terminal's series path, which only those applets use.  They stay in their
 # repositories and run when asked for with ``--set outside``.
 OUTSIDE_RELEASE: frozenset[str] = frozenset((
+    *("fantasy-engine:" + name for name in PACKET_STATION_TESTS),
     # Sound Lab, Observatory and Worlds
     "akashic:local_testing/test_soundlab_fields.py",
     "akashic:local_testing/test_soundlab_prompt_restore.py",
@@ -295,6 +303,13 @@ class AkashicRepo(PytestRepo):
 
 class FantasyEngineRepo(PytestRepo):
     name = "fantasy-engine"
+
+    def launch(self, unit: Unit, python: str) -> Launch:
+        launch = super().launch(unit, python)
+        if unit.name in PACKET_STATION_TESTS:
+            launch.env["FE_WORKSPACE"] = str(self.root.parent)
+            launch.env["MEGAPAD_ROOT"] = str(self.root.parent / "megapad")
+        return launch
 
 
 class MegaPadRepo(Repo):

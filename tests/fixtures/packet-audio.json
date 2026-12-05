@@ -1,0 +1,46 @@
+[
+  {
+    "rate": 48000,
+    "sender": "N0CALL-1",
+    "seed": 262202,
+    "active": [
+      17,
+      154537
+    ],
+    "pcm_sha256": "0bfbb2aabaf1f3e887e1fc5d17c0e4a4a9d1e92b00903bdbc6fe11235c069377",
+    "packet_sha256": "093a9b5187233459b427d04bd7eb9db0b9e3a3a60e229cfde70a48e0e0b4e14e"
+  },
+  {
+    "rate": 48000,
+    "sender": "N0CALL-2",
+    "seed": 262203,
+    "active": [
+      48,
+      154568
+    ],
+    "pcm_sha256": "65ff445411d45e5bb070e90c4407d798fffd15e756681e6c2d8ab474678a3332",
+    "packet_sha256": "302a1c46426900049ff47b5f702cb7f8e490e226c46cd94ddfdcec74c031e014"
+  },
+  {
+    "rate": 44100,
+    "sender": "N0CALL-1",
+    "seed": 262202,
+    "active": [
+      17,
+      141988
+    ],
+    "pcm_sha256": "3f4a0b3ccc18f7e7941102bc18dab3984b7f2713fdd77efe39d3229a9f836333",
+    "packet_sha256": "093a9b5187233459b427d04bd7eb9db0b9e3a3a60e229cfde70a48e0e0b4e14e"
+  },
+  {
+    "rate": 44100,
+    "sender": "N0CALL-2",
+    "seed": 262203,
+    "active": [
+      48,
+      142019
+    ],
+    "pcm_sha256": "55749ccce334c6a0b58c6826bad19c5041fa41be686f12ad5001ee2ad6b1aa9c",
+    "packet_sha256": "302a1c46426900049ff47b5f702cb7f8e490e226c46cd94ddfdcec74c031e014"
+  }
+]
