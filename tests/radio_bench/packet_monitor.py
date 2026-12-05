@@ -7,8 +7,9 @@ import sys
 import wave
 import zipfile
 
-from .packet_recording import Recording, wave_bytes, wave_name
-from .packet_station import PacketMonitor, open_guest, replay
+from .packet_recording import wave_name
+from .guest_files import checked, operation_limit
+from .packet_station import ARCHIVE_OPERATIONS, PacketMonitor, open_guest, open_recording, replay
 
 
 def _receive(args):
@@ -117,20 +118,29 @@ def main(argv=None):
             print(args.output)
         elif args.command == "inspect":
             for file in args.files:
-                print(f"{file}\n{Recording.load(file).describe()}")
+                g = open_guest()
+                with open_recording(g, file.read_bytes()) as (_, clip):
+                    g.call("PCLIP-INSPECT", clip, results=0)
+                    print(f"{file}\n{g.machine.drain_uart_output().decode()}", end="")
         elif args.command == "replay":
-            frames = replay(Recording.load(args.file))
+            frames = replay(args.file.read_bytes())
             for event in frames:
                 print(f"{event.sender or '?'} > {event.destination or '?'}  "
                       f"clock {event.clock}, sample {event.sample}  {event.raw.hex(' ')}")
             print(f"{len(frames)} decoded")
         else:
-            clip = Recording.load(args.file)
-            args.directory.mkdir()
-            for i, span in enumerate(clip.spans):
-                if span.kind == "data":
-                    (args.directory/wave_name(i)).write_bytes(wave_bytes(span.pcm, clip.rate))
-            (args.directory/"recording.txt").write_text(clip.describe()+"\n", encoding="utf-8")
+            g = open_guest()
+            with open_recording(g, args.file.read_bytes()) as (files, clip):
+                args.directory.mkdir()
+                for i in range(g.call("PCLIP-SPANS", clip)):
+                    if g.call("PCLIP-SPAN", i, clip, results=3)[2] == g.call("HISTORY-DATA"):
+                        name = "/span.wav"
+                        with operation_limit(g, ARCHIVE_OPERATIONS):
+                            checked("PCLIP-EXPORT-WAV", g.call("PCLIP-EXPORT-WAV", *files.path(name), i, clip))
+                        (args.directory / wave_name(i)).write_bytes(files.read(name))
+                        checked("VFS-RM", g.call("VFS-RM", *files.path(name)))
+                g.call("PCLIP-INSPECT", clip, results=0)
+                (args.directory / "recording.txt").write_bytes(g.machine.drain_uart_output())
     except (ValueError, OSError, KeyError, wave.Error, zipfile.BadZipFile, EOFError) as e:
         print(f"{parser.prog}: {e}", file=sys.stderr)
         return 1

@@ -67,7 +67,7 @@ def test_gap_replay_retention_restart_and_external_modem(tmp_path):
     monitor.receive_pcm(b"\x00\x00"*10, 105000, 30)
     assert [s.kind for s in monitor.clip("rx",30,0,105011).spans] == ["expired","gap","data","pending"]
     external = monitor.observe_external(RAW, "rx", port=12, source=65, arrival_ns=12345)
-    unclocked = Recording.packet_only(external)
+    unclocked = monitor.packet_clip(external)
     unclocked.save(tmp_path/"kiss.pktclip")
     assert Recording.load(tmp_path/"kiss.pktclip") == unclocked
     assert external.sample is None and external.clock is None and external.port == 12

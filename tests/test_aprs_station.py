@@ -51,9 +51,8 @@ def test_native_audio_and_monitor_observations_carry_both_messages():
     with PacketMonitor(a.g, 48000, 48000, port=3) as left, PacketMonitor(b.g, 48000, 48000, port=3) as right:
         def cross(sender, modem, receiver, receiving_modem, now):
             raw = sender.take()
-            tx = modem.transmit(raw, clock=7)
-            clip = modem.clip("tx", 7, 0, tx.sample+1, tx)
-            pcm = b"".join(span.pcm for span in clip.spans)
+            pcm = bytearray()
+            modem.transmit(raw, clock=7, on_block=pcm.extend)
             receipts = []
             def deliver(observation):
                 receipts.append(receiver.station("RECEIVE", observation, now, results=2))

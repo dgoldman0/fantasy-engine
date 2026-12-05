@@ -1,16 +1,18 @@
 """Connect host test fixtures to the Akashic guest monitor and inspect its output."""
 
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import sys
 import time
 
-from .packet_recording import Levels, Packet, Recording, Span
+from .packet_recording import Packet, Recording
+from .guest_files import checked, mounted, operation_limit
 from fantasy_engine.workspace import workspace_root
 
 
-ROOTS = ("radio/packet-monitor.f", "signal/levels.f", "net/ax25-ui.f")
+ROOTS = ("radio/clip-console.f",)
 MASK = (1 << 64) - 1
-SPAN_KINDS = ("data", "gap", "expired", "pending", "other-clock")
+ARCHIVE_OPERATIONS = 30_000_000
+REPLAY_OPERATIONS = 50_000_000
 
 
 def open_guest():
@@ -21,9 +23,26 @@ def open_guest():
     return GuestSession.open(ws/"akashic"/"akashic", ws/"megapad", ROOTS)
 
 
-def checked(word, status):
-    if status != 0:
-        raise ValueError(f"{word} returned guest status {status}")
+def field(g, rec, name):
+    return g.call("@", g.call(name, rec)) & MASK
+
+
+def read_observation(g, obs, ui, scratch):
+    data, size = field(g, obs, "FRAME.DATA"), field(g, obs, "FRAME.LENGTH")
+    sender = dest = None
+    if g.call("AX25-UI-DECODE", data, size, ui) == 0:
+        path = field(g, ui, "AX25.PATH")
+        def address(pointer):
+            n, ssid, _, err = g.call("AX25-ADDRESS@", pointer, scratch, 6, results=4)
+            checked("AX25-ADDRESS@", err)
+            call = g.read(scratch, n).decode("ascii")
+            return f"{call}-{ssid}" if ssid else call
+        sender, dest = address(path + g.call("AX25-ADDRESS-SIZE")), address(path)
+    sampled = field(g, obs, "FRAME.SAMPLED?")
+    return Packet(("rx", "tx")[field(g, obs, "OBS.DIRECTION")], g.read(data, size),
+                  field(g, obs, "FRAME.PORT"), field(g, obs, "FRAME.SOURCE"), field(g, obs, "FRAME.ARRIVAL-NS"),
+                  field(g, obs, "FRAME.SAMPLE-CLOCK") if sampled else None,
+                  field(g, obs, "FRAME.SAMPLE-INDEX") if sampled else None, sender, dest)
 
 
 class PacketMonitor:
@@ -42,6 +61,7 @@ class PacketMonitor:
             raise ValueError("invalid frame capacity")
         self.rate, self.block_frames, self.frame_room = rate, block_frames, frame_room
         self.port, self.source = port, source
+        self.history_frames = history_frames
         try:
             self.instance, err = g.call("PMON-NEW", rate, frame_room, history_frames, block_frames, results=2)
             checked("PMON-NEW", err)
@@ -53,7 +73,6 @@ class PacketMonitor:
             self.payload = self._reserve(frame_room)
             self.ui = self._reserve(g.call("AX25-UI-SIZE"))
             self.callbuf = self._reserve(6)
-            self.meter = self._reserve(g.call("S16-METER-SIZE"))
         except BaseException:
             self.close()
             raise
@@ -80,30 +99,10 @@ class PacketMonitor:
         return address
 
     def field(self, rec, name):
-        return self.g.call("@", self.g.call(name, rec)) & MASK
-
-    def _addresses(self, data, size):
-        g = self.g
-        if g.call("AX25-UI-DECODE", data, size, self.ui):
-            return None, None
-        path = self.field(self.ui, "AX25.PATH")
-        def name(pointer):
-            n, ssid, _, status = g.call("AX25-ADDRESS@", pointer, self.callbuf, 6, results=4)
-            checked("AX25-ADDRESS@", status)
-            call = g.read(self.callbuf, n).decode("ascii")
-            return f"{call}-{ssid}" if ssid else call
-        return name(path + g.call("AX25-ADDRESS-SIZE")), name(path)
+        return field(self.g, rec, name)
 
     def _packet(self, obs):
-        g = self.g
-        data, n = self.field(obs, "FRAME.DATA"), self.field(obs, "FRAME.LENGTH")
-        sender, dest = self._addresses(data, n)
-        sampled = self.field(obs, "FRAME.SAMPLED?")
-        return Packet(("rx", "tx")[self.field(obs, "OBS.DIRECTION")], g.read(data, n),
-                      self.field(obs, "FRAME.PORT"), self.field(obs, "FRAME.SOURCE"),
-                      self.field(obs, "FRAME.ARRIVAL-NS"),
-                      self.field(obs, "FRAME.SAMPLE-CLOCK") if sampled else None,
-                      self.field(obs, "FRAME.SAMPLE-INDEX") if sampled else None, sender, dest)
+        return read_observation(self.g, obs, self.ui, self.callbuf)
 
     def _put_frame(self, raw):
         if len(raw) > self.frame_room:
@@ -120,7 +119,7 @@ class PacketMonitor:
         checked("PMON-EXTERNAL", err)
         return self._packet(obs)
 
-    def transmit(self, raw, *, clock=1, first=None, lead=12, trail=3, amplitude=12000):
+    def transmit(self, raw, *, clock=1, first=None, lead=12, trail=3, amplitude=12000, on_block=None):
         self._put_frame(raw)
         if first is None:
             h = self.histories["tx"]
@@ -128,8 +127,10 @@ class PacketMonitor:
         checked("PMON-TX-START", self.g.call("PMON-TX-START", self.payload, len(raw), lead, trail,
                                              amplitude, first, clock, self.instance))
         while True:
-            _, obs, err = self.g.call("PMON-TX-NEXT", time.monotonic_ns(), self.instance, results=3)
+            block, obs, err = self.g.call("PMON-TX-NEXT", time.monotonic_ns(), self.instance, results=3)
             checked("PMON-TX-NEXT", err)
+            if block and on_block:
+                on_block(self.g.read(self.field(block, "SAMPLE.DATA"), self.field(block, "SAMPLE.BYTES")))
             if obs:
                 return self._packet(obs)
 
@@ -179,45 +180,82 @@ class PacketMonitor:
                     yield device.last, events
         raise TimeoutError("timed input did not complete before the capture deadline")
 
+    def _observation(self, packet):
+        if packet is None:
+            return 0
+        self._put_frame(packet.raw)
+        obs, err = self.g.call("PMON-EXTERNAL", self.payload, len(packet.raw), int(packet.direction == "tx"),
+                               packet.port, packet.source, packet.arrival_ns, self.instance, results=2)
+        checked("PMON-EXTERNAL", err)
+        if packet.clock is not None:
+            self.g.call("FRAME-SAMPLE!", packet.sample, packet.clock, obs, results=0)
+        return obs
+
     def clip(self, direction, clock, first, end, packet=None):
         if direction not in self.histories or not 0 <= first <= end <= MASK or not 0 <= clock <= MASK:
             raise ValueError("invalid requested clock or interval")
-        g, h = self.g, self.histories[direction]
-        g.call("S16-METER-RESET", self.meter, results=0)
-        start, stop = (self.field(h, key) for key in ("HISTORY.FIRST", "HISTORY.END"))
-        active = self.field(h, "HISTORY.CLOCK") == clock
-        parts = []
-        cursor = first
-        while cursor < end:
-            limit = min(end-cursor, MASK//2)
-            if active and start <= cursor < stop:
-                limit = min(limit, self.block_frames)
-            address, n, status = g.call("HISTORY-SPAN", cursor, limit, clock, h, results=3)
-            if not 0 <= status < len(SPAN_KINDS) or not 0 < n <= limit:
-                raise RuntimeError(f"invalid history span at {cursor} ({status}, {n})")
-            kind = SPAN_KINDS[status]
-            if not parts or parts[-1][2] != kind:
-                parts.append([cursor, 0, kind, bytearray()])
-            parts[-1][1] += n
-            if kind == "data":
-                checked("S16-METER-ADD", g.call("S16-METER-ADD", address, n, self.meter))
-                parts[-1][3].extend(g.read(address, n*2))
-            cursor += n
-        def exact(field):
-            addr = g.call(field, self.meter)
-            return g.call("@", addr) + (g.call("@", addr+8) << 32)
-        levels = Levels(*(self.field(self.meter, k) for k in ("S16.COUNT", "S16.PEAK", "S16.RAILS")),
-                        exact("S16.SUM"), exact("S16.SUMSQ"))
-        spans = tuple(Span(a, n, k, bytes(data)) for a, n, k, data in parts)
-        return Recording(direction, clock, self.rate, first, end, spans, levels, packet, self.port, self.source)
+        with mounted(self.g, 2*min(self.history_frames, end-first)) as files:
+            obs = self._observation(packet)
+            with operation_limit(self.g, ARCHIVE_OPERATIONS):
+                checked("PCLIP-SAVE-HISTORY", self.g.call("PCLIP-SAVE-HISTORY", *files.path("/clip"),
+                        first, end, clock, int(direction == "tx"), obs, self.instance))
+            return Recording.read(files.read("/clip"))
+
+    def packet_clip(self, packet):
+        with mounted(self.g, len(packet.raw)) as files:
+            checked("PCLIP-SAVE-PACKET", self.g.call("PCLIP-SAVE-PACKET", *files.path("/clip"),
+                                                     self._observation(packet)))
+            return Recording.read(files.read("/clip"))
+
+
+@contextmanager
+def open_recording(g, raw):
+    with mounted(g, 2*len(raw)) as files:
+        files.write("/clip", raw)
+        with operation_limit(g, ARCHIVE_OPERATIONS):
+            clip, err = g.call("PCLIP-OPEN", *files.path("/clip"), results=2)
+        checked("PCLIP-OPEN", err)
+        try:
+            yield files, clip
+        finally:
+            g.call("PCLIP-CLOSE", clip, results=0)
+
+
+# The bench copies callback observations before KDOS reuses their buffers.
+# The callback only collects evidence. The guest monitor owns all replay.
+COLLECTOR = """
+: bench-collect ( obs table -- ior )
+    >R 1 CELLS R@ BBUF-SPACE 0 OVER ! >R DUP FRAME.LENGTH @ OBSERVATION-BYTES DUP ALLOCATE THROW
+    DUP R> ! SWAP 2 PICK OBS.DIRECTION @ -ROT PACKET-OBSERVE NIP R> DROP ;
+: bench-collect-xt ['] bench-collect ;
+"""
 
 
 def replay(recording, *, guest=None, block_frames=480):
-    if recording.clock is None:
-        raise ValueError("the external modem supplied no sampled audio")
-    frames = []
-    with PacketMonitor(guest or open_guest(), recording.rate, block_frames, block_frames=block_frames) as monitor:
-        for span in recording.spans:
-            if span.kind == "data":
-                frames.extend(monitor.receive_pcm(span.pcm, span.first, recording.clock))
-    return frames
+    g = guest or open_guest()
+    raw = recording.archive_bytes if isinstance(recording, Recording) else recording
+    if g.machine.find(b"BENCH-COLLECT-XT") is None:
+        g.machine.evaluate(COLLECTOR.encode(), source_name="bench observation sink", step_budget=g.call_steps)
+    with open_recording(g, raw) as (_, clip):
+        if not g.call("PCLIP-STREAM", clip, results=5)[2]:
+            raise ValueError("the external modem supplied no sampled audio")
+        with ExitStack() as buffers:
+            ui = g.record("AX25-UI-SIZE")
+            buffers.callback(g.call, "FREE", ui, results=0)
+            scratch = g.reserve(6)
+            buffers.callback(g.call, "FREE", scratch, results=0)
+            table = g.record("BBUF-SIZE")
+            g.call("FILL", table, g.call("BBUF-SIZE"), 0, results=0)
+            try:
+                with operation_limit(g, REPLAY_OPERATIONS):
+                    checked("PCLIP-REPLAY", g.call("PCLIP-REPLAY", time.monotonic_ns(),
+                            g.call("bench-collect-xt"), table, block_frames, clip))
+                addr, size = g.call("BBUF$", table, results=2)
+                return [read_observation(g, g.call("@", addr+i), ui, scratch) for i in range(0, size, 8)]
+            finally:
+                addr, size = g.call("BBUF$", table, results=2)
+                for i in range(0, size, 8):
+                    if obs := g.call("@", addr+i):
+                        g.call("FREE", obs, results=0)
+                g.call("BBUF-FREE", table, results=0)
+                g.call("FREE", table, results=0)

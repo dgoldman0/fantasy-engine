@@ -47,7 +47,7 @@ def test_request_reply_through_virtual_audio_and_saved_clips(tmp_path):
         assert received == requested.raw
         external = monitor.observe_external(received, "rx", port=0, source=11, arrival_ns=time.monotonic_ns())
         assert external.clock is None and external.sample is None
-        Recording.packet_only(external).save(tmp_path/"tnc-request.pktclip")
+        monitor.packet_clip(external).save(tmp_path/"tnc-request.pktclip")
         return peer.kiss_write(reply)
 
     in_wire, out_wire, emitted = exchange(tmp_path, ref, tx_pcm+bytes(RATE), answer, len(reply))

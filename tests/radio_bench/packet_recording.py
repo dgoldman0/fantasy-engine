@@ -1,8 +1,8 @@
-"""The radio bench archive of packet observations and indexed, lossless PCM16 spans."""
+"""Independent readback of KDOS recording bytes for radio acceptance tests."""
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass, field
 import hashlib
 import io
 import json
@@ -32,10 +32,6 @@ class Packet:
         for value in (self.source, self.port, self.arrival_ns, self.clock, self.sample):
             if value is not None and not 0 <= value < 1 << 64:
                 raise ValueError("packet field outside the unsigned cell range")
-
-    def manifest(self):
-        return {**asdict(self), "raw": self.raw.hex()}
-
 
 @dataclass(frozen=True)
 class Levels:
@@ -87,6 +83,8 @@ class Recording:
     port: int = 0
     source: int = 0
 
+    archive_bytes: bytes = field(repr=False, compare=False, kw_only=True)
+
     def __post_init__(self):
         if self.direction not in ("tx", "rx") or not 0 <= self.first <= self.end < 1 << 64:
             raise ValueError("invalid recording direction or sample interval")
@@ -118,35 +116,22 @@ class Recording:
                 and abs(self.levels.total) <= observed*32768 and 0 <= self.levels.squares <= observed*(1 << 30)):
             raise ValueError("invalid PCM statistics")
 
-    @classmethod
-    def packet_only(cls, event):
-        return cls(event.direction, None, None, 0, 0, (), Levels(), event, event.port, event.source)
-
     def save(self, path):
-        """Publish a complete archive once, without replacing an existing recording."""
+        """Copy a guest-produced archive to a new host evidence file."""
         path = Path(path)
-        rows = []
         with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".partial") as temp:
-            with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_STORED) as archive:
-                for index, span in enumerate(self.spans):
-                    row = dict(first=span.first, frames=span.frames, kind=span.kind)
-                    if span.kind == "data":
-                        row.update(wav=wave_name(index), pcm_sha256=hashlib.sha256(span.pcm).hexdigest())
-                        archive.writestr(row["wav"], wave_bytes(span.pcm, self.rate))
-                    rows.append(row)
-                manifest = dict(format="akashic-packet-recording/1", direction=self.direction,
-                                clock=self.clock, rate=self.rate, first=self.first, end=self.end,
-                                port=self.port, source=self.source,
-                                levels=asdict(self.levels), packet=self.packet.manifest() if self.packet else None,
-                                spans=rows)
-                archive.writestr("manifest.json", json.dumps(manifest, indent=2)+"\n")
+            temp.write(self.archive_bytes)
             temp.flush()
             os.fsync(temp.fileno())
             os.link(temp.name, path)
 
     @classmethod
     def load(cls, path):
-        with zipfile.ZipFile(path) as archive:
+        return cls.read(Path(path).read_bytes())
+
+    @classmethod
+    def read(cls, data):
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
             meta = json.loads(archive.read("manifest.json"))
             if meta["format"] != "akashic-packet-recording/1":
                 raise ValueError("unknown packet recording format")
@@ -168,28 +153,4 @@ class Recording:
                         raise ValueError("PCM checksum mismatch")
                 spans.append(Span(row["first"], row["frames"], row["kind"], pcm))
         return cls(meta["direction"], meta["clock"], meta["rate"], meta["first"], meta["end"],
-                   tuple(spans), Levels(**meta["levels"]), packet, meta["port"], meta["source"])
-
-    def describe(self):
-        lines = [self.direction.upper()]
-        if self.packet:
-            p = self.packet
-            lines[0] += f"  {p.sender or '?'} > {p.destination or '?'}  port {p.port}, source {p.source}"
-            lines.append(f"Frame ({len(p.raw)} bytes)  {p.raw.hex(' ')}")
-            lines.append(f"Monotonic observation time  {p.arrival_ns} ns")
-            if p.sample is not None:
-                label = "Last generated sample" if p.direction == "tx" else "Frame completed at sample"
-                lines.append(f"{label}  {p.sample} on clock {p.clock}")
-            else:
-                lines.append("External modem supplied frame timing only")
-        else:
-            lines[0] += f"  port {self.port}, source {self.source}"
-        if self.clock is not None:
-            lines.append(f"Clock {self.clock}  {self.rate} Hz  [{self.first}, {self.end})")
-            for i, span in enumerate(self.spans):
-                detail = "  "+wave_name(i) if span.kind == "data" else ""
-                lines.append(f"  {span.kind:11} [{span.first}, {span.first+span.frames}){detail}")
-            m = self.levels
-            lines.append(f"{m.count} observed samples  peak {m.peak}  RMS {m.rms:.3f}  "
-                         f"mean {m.mean:.3f}  full-scale samples {m.rails}")
-        return "\n".join(lines)
+                   tuple(spans), Levels(**meta["levels"]), packet, meta["port"], meta["source"], archive_bytes=data)

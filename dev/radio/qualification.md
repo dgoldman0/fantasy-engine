@@ -116,7 +116,7 @@ Akashic can retain the actual waveform it generated for a packet and the samples
 
 ### Inspect and replay an exchange
 
-From the Fantasy Engine checkout, inspect the saved request and reply, replay the interruption through Akashic, or export individual WAV spans for a second decoder.
+On a station, KDOS provides the recording commands through Akashic’s `radio/clip-console.f`. From the Fantasy Engine checkout, the following bench commands transfer files into a guest volume and invoke those commands. The output can be compared with an independent decoder.
 
 ```sh
 PYTHONPATH=tests python3 -m radio_bench.packet_monitor inspect dev/radio/evidence/packet-monitor-20261205/request.pktclip dev/radio/evidence/packet-monitor-20261205/reply.pktclip
@@ -128,7 +128,9 @@ PYTHONPATH=tests python3 -m radio_bench.packet_monitor export dev/radio/evidence
 
 `listen OUTPUT` opens a named PipeWire capture port, waits for the first complete packet, then saves that packet and its retained audio through the end of the capture block. Connect the intended source to the printed node with `pw-link`. The command uses the MegaPad native capture client and defaults to a 48 kHz source, a 480-frame capture block, three seconds of history, a queue of sixteen blocks and a 30-second wait. Set `--rate`, `--block`, `--history`, `--queue-frames`, `--node` and `--timeout` for the source. The capture closes before level measurement and file output. The station API also exposes individual timed blocks for a longer-running consumer.
 
-Each `.pktclip` is a ZIP file containing a JSON manifest and one ordinary PCM16 WAV per contiguous data span. The manifest gives each span's absolute index, length and PCM SHA-256. The station computes the sample count, peak, sum, sum of squares and number of full-scale samples from the recorded data. Mean and root mean square use those same samples. Replay advances across a gap on the original clock. A saved interval belongs to one clock, and a new epoch can have its own recording. Archives are published to new filenames so a retry preserves an earlier observation. [Recording format](../../tests/radio_bench/packet_recording.py)
+Each `.pktclip` is a ZIP file containing a JSON manifest and one ordinary PCM16 WAV per contiguous data span. The manifest gives each span's absolute index, length and PCM SHA-256. The station computes the sample count, peak, sum, sum of squares and number of full-scale samples from the recorded data. Mean and root mean square use those same samples. Replay advances across a gap on the original clock. A saved interval belongs to one clock, and a new epoch can have its own recording. Archives are published to new filenames so a retry preserves an earlier observation. [Independent archive reader](../../tests/radio_bench/packet_recording.py)
+
+The four saved reference archives also serve as inputs to a KDOS compatibility check. The guest opens each archive, verifies the WAV and manifest, and re-exports it. The independent reader compares its complete content, including every PCM byte and each original packet field. The test then replays all sampled recordings through the guest receiver and checks exact frame bytes, completion sample and source clock. It checks the explicit absence of sampled replay for the KISS observation. [Four-archive compatibility regression](../../tests/test_packet_clip_exchange.py)
 
 ### Qualified request and reply
 
@@ -141,6 +143,8 @@ At 48,000 frames per second, N0CALL-1 sent a 32-byte binary request to N0CALL-2.
 | [External modem's request](evidence/packet-monitor-20261205/tnc-request.pktclip) | 0 | KISS supplied no sample index. The observation retains the port, frame and monotonic arrival time. |
 
 The interruption control delivered the generated request and the independent reply through the same guest input on a new clock. It withheld frames 16,400 through 17,359 inclusive, a 20 ms gap inside the request. The monitor retained 47,521 measured samples and the location of all 960 missing samples. Replay discarded the interrupted request and delivered the complete reply at sample 44,641. Dire Wolf decoded zero frames in the first WAV span and the same reply in the second. [Interrupted recording](evidence/packet-monitor-20261205/interruption.pktclip)
+
+With the Akashic recording port at `41c90c29`, MegaPad at `647230ff` and LM1 at `800cf80c`, selector run `20261205-140236.009-5ac1` passed the four-file archive comparison, the monitor commands, the two-station messaging checks and the selector regression. The compatibility check took 1.4 seconds and peaked at 52 MiB. Run `20261205-140414.720-6248` passed a fresh request and reply through the independent Dire Wolf modem and private audio graph in 6.0 seconds, peaking at 89 MiB. The bench read the archive bytes written by KDOS in both cases. [Archive comparison](../../tests/test_packet_clip_exchange.py) · [Two-way exchange](../../tests/test_packet_monitor_exchange.py)
 
 Selector run `20261205-091739.306-7e13` passed the monitor commands, the offline serial regression, and the two-way qualification. It used Akashic `a06600a9`, MegaPad `647230ff`, LM1 `800cf80c` and the monitor implementation in the working tree over Fantasy Engine `e06aa379`. The two-way qualification took 5.0 seconds and peaked at 69 MiB. This is a software interoperability result. Sustained monitor deadlines, direct clocked guest playback and physical analog loopback have separate qualifications.
 
