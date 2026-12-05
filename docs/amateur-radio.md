@@ -2,6 +2,25 @@
 
 Two separately initialized Leviathan stations exchange binary AX.25 UI frames through an audio channel. Each station boots KDOS on its own MegaPad runtime, reads the identification record of its attached LM1, boots an assembled LM1 mailbox program and receives its reply. The radio code runs on MegaPad. Only mono signed PCM, the receiver rate and the block position cross the simulated audio link. Each receiving guest finds the flags, checks the frame and publishes its bytes to its own whole-frame queue.
 
+## Operate a persistent APRS station
+
+Run these commands from the Fantasy Engine checkout with its matching Akashic and MegaPad checkouts alongside it. Each station owns a dedicated MegaPad filesystem image. The command holds an exclusive image lock while its guest is active. Supply the same callsign when reopening an image. Choose the image size and a new path during initialization. An existing image stays intact if initialization is attempted again.
+
+```sh
+python3 -m fantasy_engine.aprs_station sender.img --call N0CALL-14 init --size-mib 4
+python3 -m fantasy_engine.aprs_station receiver.img --call NOCALL init --size-mib 4
+python3 -m fantasy_engine.aprs_station sender.img --call N0CALL-14 queue NOCALL "Testing" --ttl 600 --retry 30
+python3 -m fantasy_engine.aprs_station sender.img --call N0CALL-14 send > request.kiss
+python3 -m fantasy_engine.aprs_station receiver.img --call NOCALL receive < request.kiss > reply.kiss
+python3 -m fantasy_engine.aprs_station sender.img --call N0CALL-14 receive < reply.kiss
+python3 -m fantasy_engine.aprs_station receiver.img --call NOCALL list inbox
+python3 -m fantasy_engine.aprs_station sender.img --call N0CALL-14 show 1
+```
+
+The example assigns an APRS message number automatically, gives the message a lifetime of 600 seconds, and allows another attempt after 30 seconds. `send` writes one due data frame to standard output and records local handoff after the output stream accepts and flushes every byte. If that write breaks, the attempt remains unknown. Invoke `send` again after the retry deadline to service it. `receive` accepts binary KISS frames on standard input and writes peer replies on standard output. The `--port` option selects KISS logical port 0 through 15. The default is port 0. These commands also work with recorded KISS files, as in the example.
+
+`list inbox` and `list outbox` emit a JSON object per message, including its original AX.25 frame in hexadecimal. `show ID` adds the individual attempts. `expire` processes expiry while disconnected, and `usage` reports checked page bytes, segment bytes, root reserve and byte limit. All deadlines use UTC Unix seconds. For a controlled exchange, place `--now SECONDS` before the subcommand. The duplicate window defaults to 86,400 seconds from first receipt. Use `--remember SECONDS` to select another window for new arrivals. The guest API and storage limits are documented in Akashic’s `docs/communications/aprs-station.md`.
+
 ## Reference exchange
 
 N0CALL-1 and N0CALL-2 each send ten numbered frames. Each payload includes a zero byte, both KISS escape characters and an octet of all one bits. At each rate, each peer received all ten frames once and in order on clean audio, then again with seeded noise. Both frame directions and both rates together yielded 80 expected deliveries. Silence and a transmission with a deliberately wrong frame check yielded zero deliveries at either rate. Each following good frame arrived intact.
