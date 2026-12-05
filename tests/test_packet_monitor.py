@@ -162,3 +162,25 @@ def test_integrity_before_export(tmp_path):
     target = tmp_path/"unpacked"
     assert main(["export", str(altered), str(target)]) == 1
     assert not target.exists()
+
+
+def test_overlapping_packet_triggers_survive_to_end_of_file(tmp_path):
+    import wave
+
+    with PacketMonitor(open_guest(), 48000, 96000) as source:
+        source.transmit(RAW, clock=5)
+        tail = source.transmit(RAW+b"/second", clock=5)
+        data = source.clip("tx", 5, 0, tail.sample+1).spans[0].pcm
+    recording = tmp_path/"both.wav"
+    with wave.open(str(recording), "wb") as wav:
+        wav.setparams((1, 2, 48000, 0, "NONE", "PCM"))
+        wav.writeframes(data)
+    destination = tmp_path/"received"
+    assert main(["receive", str(recording), str(destination), "--before", "20000", "--after", "45000"]) == 0
+    clips = sorted((Recording.load(p) for p in destination.glob("rx-*.pktclip")), key=lambda c: c.packet.sample)
+    assert [c.packet.raw for c in clips] == [RAW, RAW+b"/second"]
+    assert clips[0].end > clips[1].first
+    for clip in clips:
+        assert (clip.first, clip.end) == (max(0, clip.packet.sample+1-20000), clip.packet.sample+1+45000)
+        assert clip.spans[-1].kind == "pending" and clip.spans[-1].first == len(data)//2
+        assert b"".join(span.pcm for span in clip.spans if span.kind == "data") == data[2*clip.first:]

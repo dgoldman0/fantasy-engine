@@ -9,7 +9,7 @@ from .guest_files import checked, mounted, operation_limit
 from fantasy_engine.workspace import workspace_root
 
 
-ROOTS = ("radio/clip-console.f",)
+ROOTS = ("radio/clip-console.f", "radio/monitor-record.f")
 MASK = (1 << 64) - 1
 ARCHIVE_OPERATIONS = 30_000_000
 REPLAY_OPERATIONS = 50_000_000

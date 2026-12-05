@@ -1,4 +1,5 @@
 """A guest request, a Dire Wolf reply, and both saved recordings independently decoded."""
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -8,8 +9,10 @@ import time
 
 import pytest
 
+from radio_bench.guest_files import checked, mounted, operation_limit
+from radio_bench.packet_monitor import copy_published, transmit_file, watch_output
 from radio_bench.packet_recording import Recording, wave_bytes
-from radio_bench.packet_station import PacketMonitor, ROOTS, replay
+from radio_bench.packet_station import ARCHIVE_OPERATIONS, PacketMonitor, ROOTS, replay
 from fantasy_engine.workspace import workspace_root
 from radio_leviathan import boot_station
 from radio_live import graph
@@ -25,6 +28,27 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+@contextmanager
+def recorded_input(monitor, directory, stem, postroll):
+    """Keep the receiver running while the bench measures the virtual input pins."""
+    g = monitor.g
+    with mounted(g, 2*monitor.history_frames) as files, watch_output(
+            monitor, files, monitor.history_frames, postroll) as watch:
+        def poll():
+            took, err = g.call("PWATCH-CAPTURE", time.monotonic_ns(), watch, results=2)
+            checked("PWATCH-CAPTURE", err)
+            return took
+        yield poll
+        with operation_limit(g, ARCHIVE_OPERATIONS):
+            checked("PWATCH-FLUSH", g.call("PWATCH-FLUSH", watch))
+        assert g.call("PWATCH-COUNT", watch) == 1
+        collection = directory / stem
+        collection.mkdir()
+        copy_published(files, collection)
+        artifact, = collection.iterdir()
+        artifact.rename(directory / (stem + ".pktclip"))
+
+
 def test_request_reply_through_virtual_audio_and_saved_clips(tmp_path):
     helper = workspace_root()/"megapad"/"host_audio"/"mp64-pw-capture"
     if not helper.is_file() or not all(shutil.which(s) for s in ("pipewire", "pw-cat", "pw-link")):
@@ -36,10 +60,10 @@ def test_request_reply_through_virtual_audio_and_saved_clips(tmp_path):
     radio = monitor.g.machine.memory.mmio.audio_input
     raw = station.encode("N0CALL", 2, b"request/0042\x00\xc0\xdb\xff")
     reply = peer.encode("N0CALL", 1, b"reply/0042\x00\xdb\xc0"+hashlib.sha256(raw).digest()[:8])
-    requested = monitor.transmit(raw, clock=31, lead=32, trail=8)
     tx_path = tmp_path/"request.pktclip"
-    monitor.clip("tx", requested.clock, 0, requested.sample+1, requested).save(tx_path)
+    transmit_file(monitor, raw, tx_path, clock=31, lead=32, trail=8)
     tx = Recording.load(tx_path)
+    requested = tx.packet
     tx_pcm, = [s.pcm for s in tx.spans if s.kind == "data"]
 
     def answer(wire):
@@ -55,30 +79,32 @@ def test_request_reply_through_virtual_audio_and_saved_clips(tmp_path):
     playback = bytes(RATE) + emitted + bytes(RATE)
     wav = tmp_path/"reply.wav"
     wav.write_bytes(wave_bytes(playback, RATE))
-    observed, interface_pcm = [], bytearray()
+    interface_pcm = bytearray()
     clock = None
-    with graph(tmp_path, wav, radio, 24*PERIOD, helper) as capture:
-        for block, events in monitor.captured_blocks(capture, timeout=6):
+    rx_path = tmp_path/"reply.pktclip"
+    with recorded_input(monitor, tmp_path, "reply", len(playback)//2+RATE) as service:
+        def receive_one():
+            nonlocal clock
+            assert service()
+            block = radio.last
             assert block.first == len(interface_pcm)//2
             if clock is None:
                 clock = block.clock
             assert block.clock == clock
             interface_pcm.extend(block.pcm)
-            observed.extend(events)
-            if len(interface_pcm)//2 >= len(playback)//2:
-                break
-        assert capture.error is None and radio.lost == capture.transport_dropped == capture.graph_xrun == 0
-    while radio.wait(0):
-        observed.extend(monitor.receive_device())
-        block = radio.last
-        assert (block.first, block.clock) == (len(interface_pcm)//2, clock)
-        interface_pcm.extend(block.pcm)
-    assert [p.raw for p in observed] == [reply]
-    received, = observed
-    assert received.clock == clock and received.source == 7 and received.arrival_ns > 0
-    rx_path = tmp_path/"reply.pktclip"
-    monitor.clip("rx", clock, 0, len(interface_pcm)//2, received).save(rx_path)
+
+        with graph(tmp_path, wav, radio, 24*PERIOD, helper) as capture:
+            deadline = time.monotonic() + 6
+            while len(interface_pcm) < len(playback):
+                assert time.monotonic() < deadline and capture.error is None
+                if radio.wait(.05):
+                    receive_one()
+            assert radio.lost == capture.transport_dropped == capture.graph_xrun == 0
+        while radio.wait(0):
+            receive_one()
     rx = Recording.load(rx_path)
+    received = rx.packet
+    assert received.raw == reply and received.clock == clock and received.source == 7 and received.arrival_ns > 0
     rx_pcm, = [s.pcm for s in rx.spans if s.kind == "data"]
     assert rx_pcm == bytes(interface_pcm)
     rows = []
@@ -99,22 +125,20 @@ def test_request_reply_through_virtual_audio_and_saved_clips(tmp_path):
     gap_start = rows[0]["replay_completion"] - len(raw)*4*(RATE//1200)
     gap_end = gap_start + 2*PERIOD
     both = tx_pcm + emitted
-    after_gap = []
     try:
-        for begin, end in ((0, gap_start), (gap_end, len(both)//2)):
-            for first in range(begin, end, PERIOD):
-                part = both[2*first:2*min(end, first+PERIOD)]
-                assert radio.offer(fresh, first, part, time.monotonic_ns())
-                after_gap.extend(monitor.receive_device())
+        with recorded_input(monitor, tmp_path, "interruption", len(both)//2+RATE) as service:
+            for begin, end in ((0, gap_start), (gap_end, len(both)//2)):
+                for first in range(begin, end, PERIOD):
+                    part = both[2*first:2*min(end, first+PERIOD)]
+                    assert radio.offer(fresh, first, part, time.monotonic_ns())
+                    assert service()
     finally:
         radio.detach(fresh)
-    assert [p.raw for p in after_gap] == [reply]
-    gap_path = tmp_path/"interruption.pktclip"
-    monitor.clip("rx", fresh, 0, len(both)//2, after_gap[0]).save(gap_path)
-    gap = Recording.load(gap_path)
+    gap = Recording.load(tmp_path/"interruption.pktclip")
+    assert gap.packet.raw == reply
     assert [(s.first, s.frames) for s in gap.spans if s.kind == "gap"] == [(gap_start, 2*PERIOD)]
     assert gap.levels.count == len(both)//2-2*PERIOD
-    assert [(p.raw, p.sample) for p in replay(gap)] == [(reply, after_gap[0].sample)]
+    assert [(p.raw, p.sample) for p in replay(gap)] == [(reply, gap.packet.sample)]
     assert ref.decode(gap.spans[0].pcm, RATE, 0) == []
     assert ref.decode(gap.spans[2].pcm, RATE, 1) == [reply]
     monitor.close()
@@ -122,7 +146,7 @@ def test_request_reply_through_virtual_audio_and_saved_clips(tmp_path):
                   reference_tools_sha256={k:digest(Path(v).read_bytes()) for k,v in ref.tools.items()},
                   request_kiss=in_wire.hex(), reply_kiss=out_wire.hex(), tnc_reply_pcm_sha256=digest(emitted),
                   missing_first=gap_start, missing_frames=2*PERIOD, following_frame_hex=reply.hex(),
-                  gap_clock=fresh, gap_replay_completion=after_gap[0].sample,
+                  gap_clock=fresh, gap_replay_completion=gap.packet.sample,
                   input_device_pcm_sha256=digest(interface_pcm), input_frames=len(interface_pcm)//2)
     if evidence := os.environ.get("AKASHIC_RADIO_REPORT_DIR"):
         target = Path(evidence)

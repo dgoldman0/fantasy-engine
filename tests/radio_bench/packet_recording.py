@@ -14,6 +14,16 @@ import wave
 import zipfile
 
 
+def save_archive_bytes(path, data):
+    """Publish a guest-produced artifact on the host without replacing an earlier file."""
+    path = Path(path)
+    with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".partial") as temp:
+        temp.write(data)
+        temp.flush()
+        os.fsync(temp.fileno())
+        os.link(temp.name, path)
+
+
 @dataclass(frozen=True)
 class Packet:
     direction: str
@@ -118,12 +128,7 @@ class Recording:
 
     def save(self, path):
         """Copy a guest-produced archive to a new host evidence file."""
-        path = Path(path)
-        with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".partial") as temp:
-            temp.write(self.archive_bytes)
-            temp.flush()
-            os.fsync(temp.fileno())
-            os.link(temp.name, path)
+        save_archive_bytes(path, self.archive_bytes)
 
     @classmethod
     def load(cls, path):
