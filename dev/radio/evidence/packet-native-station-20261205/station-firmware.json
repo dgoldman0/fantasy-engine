@@ -1,0 +1,14 @@
+{
+  "source_instructions": 140348808,
+  "program_instructions": 44101573,
+  "source_limit": 1500000000,
+  "program_limit": 500000000,
+  "full_cores": 1,
+  "submissions": 1,
+  "decoded_frames": 1,
+  "rate_hz": 8000,
+  "channels": 1,
+  "pcm_frames": 2727,
+  "pcm_sha256": "d66d6bbbd025a53c827640ae0d18cbedaa49c619d153495c3acff1fa56ed9bbc",
+  "ax25_hex": "82a0a4a64040e09c60868298987d03f03a5755325a20202020203a436869707b4131"
+}

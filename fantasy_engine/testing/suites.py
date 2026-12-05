@@ -34,7 +34,7 @@ PACKET_STATION_TESTS = frozenset((
     "tests/test_packet_live_gap.py", "tests/test_packet_live_cycles.py",
     "tests/test_packet_live_diagnostics.py", "tests/test_packet_monitor.py",
     "tests/test_packet_clip_exchange.py", "tests/test_packet_monitor_exchange.py", "tests/test_aprs_station.py", "tests/test_aprs_operator.py",
-    "tests/test_aprs_audio_clock.py", "tests/test_direwolf_audio.py", "tests/test_direwolf_kiss.py",
+    "tests/test_aprs_audio_clock.py", "tests/test_aprs_firmware.py", "tests/test_direwolf_audio.py", "tests/test_direwolf_kiss.py",
 ))
 
 # Units for what the first release leaves out (decision 35): Sound Lab,
