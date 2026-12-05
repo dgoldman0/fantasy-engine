@@ -1,11 +1,11 @@
 """Two headless APRS stations exchange real AX.25 frames through the guest mailboxes."""
 import sys
 
-from radio_bench.packet_station import PacketMonitor, ROOTS as MONITOR_ROOTS
 from fantasy_engine.workspace import workspace_root
 
 sys.path.insert(0, str(workspace_root()/"akashic" / "local_testing"))
 from radio_station_endpoint import Endpoint, packet
+from radio_audio_endpoint import AudioEndpoint, Playback
 
 
 def test_lost_ack_restart_and_two_attempts():
@@ -46,25 +46,33 @@ def test_lost_ack_restart_and_two_attempts():
     assert a.station("SERVICE", 99, results=3) == (0, 0, 0) and a.take() is None
 
 
-def test_native_audio_and_monitor_observations_carry_both_messages():
-    a, b = Endpoint(b"N0CALL", 14, roots=MONITOR_ROOTS), Endpoint(b"NOCALL", roots=MONITOR_ROOTS)
-    with PacketMonitor(a.g, 48000, 48000, port=3) as left, PacketMonitor(b.g, 48000, 48000, port=3) as right:
-        def cross(sender, modem, receiver, receiving_modem, now):
-            raw = sender.take()
-            pcm = bytearray()
-            modem.transmit(raw, clock=7, on_block=pcm.extend)
-            receipts = []
-            def deliver(observation):
-                receipts.append(receiver.station("RECEIVE", observation, now, results=2))
-            frames = receiving_modem.receive_pcm(pcm, 0, 7, observe=deliver)
-            assert [frame.raw for frame in frames] == [raw]
-            assert receipts == [(1, 0)]
-            return raw
-        assert a.queue_text() == (1, 0)
-        a.arm()
-        b.arm()
-        assert a.station("SERVICE", 20, results=3) == (1, 1, 0)
-        assert cross(a, left, b, right, 20) == packet(b"N0CALL", b":NOCALL   :Testing{003", 14)
-        assert cross(b, right, a, left, 21) == packet(b"NOCALL", b":N0CALL-14:ack003")
-        assert a.call("STATUS", 1, results=5) == (3, 1, 21, 200, 0)
-        assert b.call("COUNTS", results=3) == (1, 0, 0)
+def test_two_guest_audio_devices_deliver_text_and_acknowledgement():
+    a, b = AudioEndpoint(b"N0CALL", 14), AudioEndpoint(b"NOCALL")
+    left, right = Playback(a), Playback(b)
+    assert a.queue() == (1, 0)
+
+    def transfer(source, destination, now):
+        # Only the two device connectors cross the guest boundary.
+        pcm, = source.frames
+        for first in range(0, len(pcm), 2*destination.block):
+            destination.offer(pcm[first:first+2*destination.block])
+            assert destination.tick(now)[1] == 0
+        source.busy = False
+
+    def wait_for_output(station, output, now):
+        for _ in range(400):
+            assert station.tick(now)[1] == 0
+            if output.frames:
+                return
+        raise AssertionError("no completed guest audio write")
+
+    wait_for_output(a, left, 20)
+    transfer(left, b, 20)
+    wait_for_output(b, right, 21)
+    transfer(right, a, 21)
+    assert a.call("STATUS", 1, results=5) == (3, 1, 21, 200, 0)
+    assert b.call("COUNTS", results=3) == (1, 0, 0)
+    addr, size, status = b.call("PAYLOAD", 1, results=3)
+    assert status == 0 and b.g.read(addr, size) == packet(b"N0CALL", b":NOCALL   :Testing{003", 14)
+    a.close()
+    b.close()

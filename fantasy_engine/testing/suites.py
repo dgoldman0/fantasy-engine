@@ -34,7 +34,7 @@ PACKET_STATION_TESTS = frozenset((
     "tests/test_packet_live_gap.py", "tests/test_packet_live_cycles.py",
     "tests/test_packet_live_diagnostics.py", "tests/test_packet_monitor.py",
     "tests/test_packet_clip_exchange.py", "tests/test_packet_monitor_exchange.py", "tests/test_aprs_station.py", "tests/test_aprs_operator.py",
-    "tests/test_direwolf_audio.py", "tests/test_direwolf_kiss.py",
+    "tests/test_aprs_audio_clock.py", "tests/test_direwolf_audio.py", "tests/test_direwolf_kiss.py",
 ))
 
 # Units for what the first release leaves out (decision 35): Sound Lab,
@@ -47,6 +47,7 @@ OUTSIDE_RELEASE: frozenset[str] = frozenset((
     "akashic:local_testing/test_packet_clip.py",
     "akashic:local_testing/test_radio_packet_monitor.py",
     "akashic:local_testing/test_radio_kiss_station.py",
+    "akashic:local_testing/test_radio_audio_station.py",
     "akashic:local_testing/test_radio_station.py",
     "akashic:local_testing/test_radio_station_volume.py",
     "akashic:local_testing/test_radio_station_boot.py",
