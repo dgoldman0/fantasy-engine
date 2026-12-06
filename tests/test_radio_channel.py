@@ -25,12 +25,13 @@ def test_timing_noise_and_clipping():
         list(signal.blocks([0]))
 
 
-def test_station_checks_resolve_the_component_workspace(tmp_path):
+def test_station_checks_resolve_the_run_workspace(tmp_path):
     from fantasy_engine.testing.suites import FantasyEngineRepo, Unit
 
-    repo = FantasyEngineRepo(tmp_path / "fantasy-engine")
+    repo = FantasyEngineRepo(tmp_path / "fantasy-engine", tmp_path)
     station = Unit(repo, "tests/test_packet_exchange.py")
     assert station.set == "outside"
-    assert repo.launch(station, "python3").env["FE_WORKSPACE"] == str(tmp_path)
-    assert repo.launch(station, "python3").env["MEGAPAD_ROOT"] == str(tmp_path / "megapad")
-    assert "FE_WORKSPACE" not in repo.launch(Unit(repo, "tests/test_radio_channel.py"), "python3").env
+    for unit in (station, Unit(repo, "tests/test_radio_channel.py")):
+        env = repo.launch(unit, "python3").env
+        assert env["FE_WORKSPACE"] == str(tmp_path)
+        assert env["MEGAPAD_ROOT"] == str(tmp_path / "megapad")
