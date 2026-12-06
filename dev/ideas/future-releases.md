@@ -16,6 +16,9 @@ what the plan has already placed after the alpha.
 
 ## Directions recorded in other idea files
 
+- Amateur radio, a track of its own outside the first release
+  ([amateur-radio.md](amateur-radio.md)).
+
 - The filesystem derived from ext4 that would follow standard ext4
   ([native-filesystem.md](native-filesystem.md)).
 - MediaLab, as SoundLab's possible growth, and the other directions in
