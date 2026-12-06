@@ -6,10 +6,10 @@
     {
       "direction": "tx",
       "clock": 31,
-      "frames": 23760,
-      "packet_sample": 23759,
-      "replay_completion": 21520,
-      "pcm_sha256": "a60301a111a59e14e0a05118282133be8d0a27c69ff1736ecb70027493a697f3",
+      "frames": 23800,
+      "packet_sample": 23799,
+      "replay_completion": 21561,
+      "pcm_sha256": "7b6c247fb364d5006e2d1c4f047363d049ad194929e228d631277ecc711ce604",
       "frame_hex": "9c6086829898e49c60868298986303f0726571756573742f3030343200c0dbff",
       "guest_decoded": 1,
       "direwolf_decoded": 1
@@ -18,10 +18,10 @@
       "direction": "rx",
       "clock": 1,
       "frames": 72960,
-      "packet_sample": 45361,
-      "replay_completion": 45361,
-      "pcm_sha256": "047cde2d8a7a9ec8a86cd2bd000fbddc72077368686001586f96b2cdbef2e551",
-      "frame_hex": "9c6086829898e29c60868298986503f07265706c792f3030343200dbc00108c9183fc510eb",
+      "packet_sample": 45320,
+      "replay_completion": 45320,
+      "pcm_sha256": "c827e977f2bffd13d0f7c2fd3a6885d956e01a7fd2a86504f4ade8948eace467",
+      "frame_hex": "9c6086829898e29c60868298986503f07265706c792f3030343200dbc0ef265eeb998a8e40",
       "guest_decoded": 1,
       "direwolf_decoded": 1
     }
@@ -32,13 +32,13 @@
     "direwolf": "028ead60e7f3fc7cff7ed7f0df6f5baa7ebe3171ddba7774b3cbab45a5455623"
   },
   "request_kiss": "c0009c6086829898e49c60868298986303f0726571756573742f3030343200dbdcdbddffc0",
-  "reply_kiss": "c0009c6086829898e29c60868298986503f07265706c792f3030343200dbdddbdc0108c9183fc510ebc0",
-  "tnc_reply_pcm_sha256": "30f671f18dd19f5283bce2752118e19e9f81168760e323bdcbde9baf6ac4e21d",
-  "missing_first": 16400,
+  "reply_kiss": "c0009c6086829898e29c60868298986503f07265706c792f3030343200dbdddbdcef265eeb998a8e40c0",
+  "tnc_reply_pcm_sha256": "0be478f119ffd4d6c1ee43da404c22ec5f3d6829b0f957701c517f6a283a6445",
+  "missing_first": 16441,
   "missing_frames": 960,
-  "following_frame_hex": "9c6086829898e29c60868298986503f07265706c792f3030343200dbc00108c9183fc510eb",
+  "following_frame_hex": "9c6086829898e29c60868298986503f07265706c792f3030343200dbc0ef265eeb998a8e40",
   "gap_clock": 2,
-  "gap_replay_completion": 44641,
-  "input_device_pcm_sha256": "047cde2d8a7a9ec8a86cd2bd000fbddc72077368686001586f96b2cdbef2e551",
+  "gap_replay_completion": 44640,
+  "input_device_pcm_sha256": "c827e977f2bffd13d0f7c2fd3a6885d956e01a7fd2a86504f4ade8948eace467",
   "input_frames": 72960
 }

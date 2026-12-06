@@ -1,6 +1,6 @@
 {
-  "source_instructions": 140348808,
-  "program_instructions": 44101573,
+  "source_instructions": 153968971,
+  "program_instructions": 74423294,
   "source_limit": 1500000000,
   "program_limit": 500000000,
   "full_cores": 1,
@@ -9,6 +9,6 @@
   "rate_hz": 8000,
   "channels": 1,
   "pcm_frames": 2727,
-  "pcm_sha256": "d66d6bbbd025a53c827640ae0d18cbedaa49c619d153495c3acff1fa56ed9bbc",
-  "ax25_hex": "82a0a4a64040e09c60868298987d03f03a5755325a20202020203a436869707b4131"
+  "pcm_sha256": "26c1faa95c0a821190ee0edc0f2378f7efe0341388dd83122532341edeeeff85",
+  "ax25_hex": "82a0a4a64040e09c60868298987d03f03a4e4f43414c4c2020203a436869707b4131"
 }
