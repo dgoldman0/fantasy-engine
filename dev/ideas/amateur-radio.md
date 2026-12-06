@@ -21,30 +21,8 @@ for with `--set outside`.
   record is `dev/radio/qualification.md`. The evidence it cites is in
   `dev/radio/evidence/`.
 
-## The station in Desk
-
-In Desk the station is the Amateur Radio Practice of the Akashic plan's
-fourth stage, built from the ecosystem's ordinary applets with no radio
-applet. Its traffic runs through Streams, which treats each radio port as an
-input and output connector and owns its events, acknowledgements, retries
-and delivery. Library keeps what the operator saves, Pad writes messages,
-Daybook schedules nets and satellite passes, and File Explorer holds
-recordings. The Practice decides how the station appears: as those applets,
-or as an integrated station view of its own over them.
-
-While the station Practice is open, Streams keeps running. Minimizing it
-releases its view and keeps its runtime, and the receiver has processor time
-of its own. Closing the Practice ends the station's session and its
-monitoring. The station works the same whether one Practice or several can
-run at once; `concurrent-practices.md` covers running several. Outside
-Desk, a headless station keeps its own durable mailbox and text consoles.
-
 ## Directions still open
 
-- Build the general libraries first. Join the signal blocks in
-  `akashic/signal/` with the audio library's oscillators, filters, mixers
-  and transforms into one signal library that radio, Sound Lab and
-  Observatory share, then add modes and protocols on it.
 - Port MegaPad's audio output device from Python to native C++, as the
   audio input device is ported.
 - Design audio hardware for the chip: input and output paths in RTL. The
@@ -61,10 +39,5 @@ Desk, a headless station keeps its own durable mailbox and text consoles.
   that its open proposal already owns instead of copying it again.
 - Add a second modem mode. The packet monitor and its replay are written
   for Bell 202 alone.
-- Keep the radio front ends simple: an IQ sample input device for
-  software-defined receivers, and a rig-control library that sets a
-  transceiver's frequency and mode and keys its transmitter.
-- Later, carry the rich terminal over a radio link. Pages travel as
-  structure, so a slow link can carry them where pictures would not fit.
 - Qualify the physical paths: audio hardware, transmitter keying, and
   sustained recording under load.
