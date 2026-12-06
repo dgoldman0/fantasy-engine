@@ -136,6 +136,22 @@ class HandoffTrace:
         self.rows.append((sent - block.ready_ns, received - sent, began - received, cpu_ns))
 
 
+def in_order(received, expected):
+    """Whether every received packet is an expected one, in the sent order."""
+    remaining = iter(expected)
+    return all(any(packet == sent for sent in remaining) for packet in received)
+
+
+def check_delivery(row):
+    """Check what host load cannot excuse. Lateness against the 10 ms
+    deadlines is a measurement of the host and stays in the report: no
+    received packet may be corrupted or out of order, and when the capture
+    lost no audio, every packet must arrive."""
+    assert row["packets_in_order"], row["packets_received"]
+    assert row["packet_match"] or not row["capture_intact"], (
+        row["packets_received"], row["packets_expected"])
+
+
 def trial(directory, duration, *, recovery=False, detailed=False):
     helper = workspace_root()/"megapad"/"host_audio"/"mp64-pw-capture"
     if not helper.exists() or not all(shutil.which(p) for p in ("pipewire", "pw-cat", "pw-link")):
@@ -216,9 +232,11 @@ def trial(directory, duration, *, recovery=False, detailed=False):
                      received_packet_sha256=hashlib.sha256(b"".join(packets)).hexdigest(),
                      packet_match=packets == expected,
                      interrupted=recovery)
-        stats["clean_pass"] = (not recovery and stats["packet_match"] and not gaps and not missed
-                               and not device.lost and not capture.transport_dropped
-                               and not capture.graph_xrun and not capture.restarts)
+        stats["capture_intact"] = not (gaps or device.lost or capture.transport_dropped
+                                       or capture.graph_xrun or capture.restarts)
+        stats["packets_in_order"] = in_order(packets, expected)
+        stats["clean_pass"] = (not recovery and stats["packet_match"] and not missed
+                               and stats["capture_intact"])
         name = f"live-{duration}s" + ("-diagnostic" if detailed else "")
         columns = ["wait", "service", "completion"]
         trace_rows = zip(wake, work, finish)
