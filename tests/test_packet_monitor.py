@@ -1,4 +1,4 @@
-"""Operate the two-way packet monitor through its guest and command interfaces."""
+"""Operate the two-way packet monitor through its KDOS words and guest interfaces."""
 import hashlib
 import json
 import math
@@ -7,7 +7,7 @@ import zipfile
 
 import pytest
 
-from radio_bench.packet_monitor import main, transmit_file
+from radio_bench.packet_monitor import export, inspect, listen, receive_file, transmit_file
 from radio_bench.packet_recording import Recording
 from radio_bench.packet_station import PacketMonitor, open_guest, replay
 
@@ -16,23 +16,26 @@ from radio_bench.packet_station import PacketMonitor, open_guest, replay
 RAW = bytes.fromhex("82a0a4a64040609c60868298986303f0") + b"monitor\x00\xc0\xdb\xff"
 
 
-def test_operator_can_transmit_inspect_export_receive_and_replay(tmp_path, capsys):
+def test_kdos_words_transmit_inspect_export_receive_and_replay(tmp_path):
     out, exported, inbox = tmp_path/"tx.pktclip", tmp_path/"wave", tmp_path/"received"
-    assert main(["transmit", RAW.hex(), str(out)]) == 0
+    g = open_guest()
+    with PacketMonitor(g, 48000, 3*48000) as monitor:
+        transmit_file(monitor, RAW, out)
     tx = Recording.load(out)
     assert tx.packet.raw == RAW and tx.packet.sample == tx.end-1
     assert (tx.packet.sender, tx.packet.destination) == ("N0CALL-1", "APRS")
-    assert main(["inspect", str(out)]) == 0
-    assert "Last generated sample" in capsys.readouterr().out
-    assert main(["export", str(out), str(exported)]) == 0
-    assert main(["receive", str(exported/"span-0000.wav"), str(inbox),
-                 "--after", "0", "--window", "0", "40"]) == 0
+    assert "Last generated sample" in inspect(g, out.read_bytes())
+    assert sorted(p.name for p in export(g, out.read_bytes(), exported)) == [
+        "recording.txt", "span-0000.wav"]
+    with PacketMonitor(g, 48000, 3*48000) as monitor:
+        receive_file(monitor, (exported/"span-0000.wav").read_bytes(), inbox,
+                     before=11*48000//4, after=0, window=(0, 40))
     received, = inbox.glob("rx-*.pktclip")
     rx = Recording.load(received)
     assert rx.packet.raw == RAW and rx.packet.direction == "rx"
     assert rx.packet.sample < tx.packet.sample and rx.levels.count == rx.end
     assert Recording.load(inbox/"window-1-0-40.pktclip").levels.count == 40
-    assert main(["replay", str(out)]) == 0 and "1 decoded" in capsys.readouterr().out
+    assert [p.raw for p in replay(tx, guest=g)] == [RAW]
     before = out.read_bytes()
     with pytest.raises(FileExistsError):
         tx.save(out)
@@ -107,45 +110,28 @@ def test_guest_buffers_released_after_partial_allocation_and_close(monkeypatch):
         monitor.receive_pcm(b"\x00\x00", 1)
 
 
-def test_listen_command_takes_the_first_frame_from_the_guest_device(tmp_path, monkeypatch):
-    from threading import Event
+def test_listening_takes_the_first_frame_from_the_guest_device(tmp_path):
     import time
-    from radio_bench import packet_monitor as command
 
     g = open_guest()
-    from host_audio import pipewire
     with PacketMonitor(g, 48000, 48000) as sender:
         transmit_file(sender, RAW, tmp_path/"source")
         clip = Recording.load(tmp_path/"source")
         event, audio = clip.packet, clip.spans[0].pcm
-    stopped = []
-    class RecordedSource:
-        error = None
-
-        def __init__(self, device, *, channels, max_block_frames, queue_frames, name):
-            self.device = device
-            self.clock = device.attach(48000, channels, queue_frames)
-            self.started = Event()
-            for first in range(0, len(audio)//2, max_block_frames):
-                pcm = audio[2*first:2*(first+max_block_frames)]
-                assert device.offer(self.clock, first, pcm, time.monotonic_ns())
-            self.started.set()
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            self.device.detach(self.clock)
-            stopped.append(True)
-
-    monkeypatch.setattr(command, "open_guest", lambda: g)
-    monkeypatch.setattr(pipewire, "PipeWireCapture", RecordedSource)
+    device = g.machine.memory.mmio.audio_input
+    clock = device.attach(48000, 1, 48000)
+    for first in range(0, len(audio)//2, 480):
+        assert device.offer(clock, first, audio[2*first:2*(first+480)], time.monotonic_ns())
     path = tmp_path/"heard.pktclip"
-    assert main(["listen", str(path), "--queue-frames", "48000"]) == 0
+    with PacketMonitor(g, 48000, 48000) as monitor:
+        listen(monitor, 30, path)
+    device.detach(clock)
     clip = Recording.load(path)
-    assert stopped == [True] and clip.packet.raw == RAW
+    assert clip.packet.raw == RAW and clip.clock == clock
     assert 0 <= clip.packet.sample < clip.end <= event.sample+1
     assert clip.spans[0].pcm == audio[:2*clip.end]
+    with PacketMonitor(g, 48000, 48000) as monitor, pytest.raises(TimeoutError):
+        listen(monitor, 0.05, tmp_path/"silence.pktclip")
 
 
 def test_integrity_before_export(tmp_path):
@@ -162,14 +148,16 @@ def test_integrity_before_export(tmp_path):
         dst.writestr("manifest.json", json.dumps(meta))
         dst.writestr("span-0000.wav", src.read("span-0000.wav"))
     target = tmp_path/"unpacked"
-    assert main(["export", str(altered), str(target)]) == 1
+    with pytest.raises(ValueError, match="PCLIP-OPEN"):
+        export(open_guest(), altered.read_bytes(), target)
     assert not target.exists()
 
 
 def test_overlapping_packet_triggers_survive_to_end_of_file(tmp_path):
     import wave
 
-    with PacketMonitor(open_guest(), 48000, 96000) as source:
+    g = open_guest()
+    with PacketMonitor(g, 48000, 96000) as source:
         transmit_file(source, RAW, tmp_path/"first", clock=5)
         transmit_file(source, RAW+b"/second", tmp_path/"second", clock=5)
         tail = Recording.load(tmp_path/"second").packet
@@ -179,7 +167,8 @@ def test_overlapping_packet_triggers_survive_to_end_of_file(tmp_path):
         wav.setparams((1, 2, 48000, 0, "NONE", "PCM"))
         wav.writeframes(data)
     destination = tmp_path/"received"
-    assert main(["receive", str(recording), str(destination), "--before", "20000", "--after", "45000"]) == 0
+    with PacketMonitor(g, 48000, 3*48000) as monitor:
+        receive_file(monitor, recording.read_bytes(), destination, before=20000, after=45000)
     clips = sorted((Recording.load(p) for p in destination.glob("rx-*.pktclip")), key=lambda c: c.packet.sample)
     assert [c.packet.raw for c in clips] == [RAW, RAW+b"/second"]
     assert clips[0].end > clips[1].first

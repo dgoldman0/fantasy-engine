@@ -1,16 +1,22 @@
-"""Drive host WAV files, PipeWire ports and evidence archives for radio qualification."""
+"""Bench glue between host files and the KDOS packet monitor.
 
-import argparse
-from contextlib import ExitStack, contextmanager
-from pathlib import Path
-import sys
+Each function moves bytes between the host and a private guest volume and
+calls the KDOS word that does the work: PMON-TRANSMIT-FILE generates and
+records a packet's waveform, PWATCH-FILE monitors a WAV file, PWATCH-LISTEN
+monitors the capture device until its guest predicate ends the watch, and
+PCLIP-INSPECT and PCLIP-EXPORT-DIR read an archive. PCLIP-REPLAY's glue is
+``packet_station.replay``. Step allowances scale with the work: each capture
+block, exported span or second of listening gets the allowance one capture
+call has (``ARCHIVE_OPERATIONS``).
+"""
+
+from contextlib import contextmanager
+import math
 import time
-import wave
-import zipfile
 
-from .packet_recording import save_archive_bytes
 from .guest_files import checked, mounted, operation_limit
-from .packet_station import ARCHIVE_OPERATIONS, PacketMonitor, open_guest, open_recording, replay
+from .packet_recording import save_archive_bytes
+from .packet_station import ARCHIVE_OPERATIONS, open_recording
 
 
 @contextmanager
@@ -27,61 +33,22 @@ def watch_output(monitor, files, before, after, *, first_path=None):
 
 
 def copy_published(files, directory):
-    # This private VFS root contains only the archives KDOS just published.
+    """Copy every archive in the private volume's root to DIRECTORY, remove
+    it from the volume, and return the copies' paths."""
     g = files.g
     g.machine.drain_uart_output()
     g.call("VFS-DIR", files.volume, results=0)
     listing = g.machine.drain_uart_output().decode().splitlines()
+    copied = []
     for line in listing:
         name, _size = line.split()
         destination = directory / name
         archive = "/" + name
         save_archive_bytes(destination, files.read(archive))
         checked("VFS-RM", g.call("VFS-RM", *files.path(archive)))
-        print(destination)
+        copied.append(destination)
+    return copied
 
-
-def _receive(args):
-    # The bench plays an external WAV into the capture device a block at a time.
-    # On a mounted KDOS disk PWATCH-FILE serves the same recorder directly.
-    g = open_guest()
-    with wave.open(str(args.wav), "rb") as wav, ExitStack() as resources:
-        rate = wav.getframerate()
-        if wav.getnchannels() != 1 or wav.getsampwidth() != 2 or wav.getcomptype() != "NONE":
-            raise ValueError("the capture device needs mono signed PCM16")
-        history = args.history if args.history is not None else 3*rate
-        before = args.before if args.before is not None else 11*rate//4
-        after = args.after if args.after is not None else rate//20
-        monitor = resources.enter_context(PacketMonitor(g, rate, history))
-        files = resources.enter_context(mounted(g, 4*history))
-        watch = resources.enter_context(watch_output(monitor, files, before, after))
-        device = g.machine.memory.mmio.audio_input
-        clock = device.attach(rate, 1, monitor.block_frames)
-        resources.callback(device.detach, clock)
-        if args.window:
-            checked("PWATCH-RANGE", g.call("PWATCH-RANGE", *args.window, clock, watch))
-        args.directory.mkdir(exist_ok=True)
-        copied = 0
-        first = 0
-        while pcm := wav.readframes(monitor.block_frames):
-            if not device.offer(clock, first, pcm, time.monotonic_ns()):
-                raise OSError("the virtual input refused a WAV block")
-            first += len(pcm)//2
-            with operation_limit(g, ARCHIVE_OPERATIONS):
-                taken, err = g.call("PWATCH-CAPTURE", time.monotonic_ns(), watch, results=2)
-            checked("PWATCH-CAPTURE", err)
-            if not taken:
-                raise OSError("the guest could not take the offered WAV block")
-            count = g.call("PWATCH-COUNT", watch)
-            if count != copied:
-                copy_published(files, args.directory)
-                copied = count
-        if first != wav.getnframes():
-            raise ValueError("truncated WAV data")
-        with operation_limit(g, ARCHIVE_OPERATIONS):
-            checked("PWATCH-FLUSH", g.call("PWATCH-FLUSH", watch))
-        if g.call("PWATCH-COUNT", watch) != copied:
-            copy_published(files, args.directory)
 
 def transmit_file(monitor, raw, destination, *, clock=1, lead=12, trail=3, amplitude=12000):
     monitor._put_frame(raw)
@@ -92,109 +59,71 @@ def transmit_file(monitor, raw, destination, *, clock=1, lead=12, trail=3, ampli
         save_archive_bytes(destination, files.read("/tx.pktclip"))
 
 
-def _listen(monitor, capture, timeout, destination):
-    if timeout <= 0:
-        raise ValueError("capture timeout must be positive")
+def receive_file(monitor, wav, directory, *, before, after, window=None, clock=1):
+    """Monitor WAV, the bytes of a mono PCM16 WAV file, with PWATCH-FILE on
+    CLOCK and copy each archive it publishes into DIRECTORY: one for each
+    received frame, with BEFORE and AFTER frames of audio around it, and one
+    for WINDOW, a (first, end) interval, when given."""
     g = monitor.g
-    device = g.machine.memory.mmio.audio_input
+    blocks = math.ceil(len(wav) / (2 * monitor.block_frames)) + 1
+    with mounted(g, len(wav)) as source, mounted(g, 4*monitor.history_frames) as files:
+        source.write("/input.wav", wav)
+        with watch_output(monitor, files, before, after) as watch:
+            if window is not None:
+                checked("PWATCH-RANGE", g.call("PWATCH-RANGE", *window, clock, watch))
+            with operation_limit(g, ARCHIVE_OPERATIONS * blocks):
+                checked("PWATCH-FILE", g.call("PWATCH-FILE", *source.path("/input.wav"), clock, watch))
+        directory.mkdir(exist_ok=True)
+        return copy_published(files, directory)
+
+
+# The guest's deadline for PWATCH-LISTEN: continue while MS@ is before it.
+DEADLINE = """
+: bench-until ( deadline-ms -- more? ) MS@ > ;
+: bench-until-xt ['] bench-until ;
+"""
+
+
+def listen(monitor, timeout, destination):
+    """Run PWATCH-LISTEN on the capture device until the first received
+    frame's archive is published or TIMEOUT seconds pass on the guest's clock,
+    and save that archive at DESTINATION. The archive holds the retained
+    history through the end of the frame's capture block."""
+    if timeout <= 0:
+        raise ValueError("listening needs a positive timeout")
+    g = monitor.g
+    rtc = g.machine.memory.mmio.rtc
+    if rtc.clock_mode == "manual":
+        rtc.bind_monotonic_clock(time.monotonic_ns)
+    if g.machine.find(b"BENCH-UNTIL-XT") is None:
+        g.machine.evaluate(DEADLINE.encode(), source_name="bench deadline", step_budget=g.call_steps)
+    deadline = g.call("MS@") + math.ceil(1000 * timeout)
+    blocks = math.ceil(timeout * monitor.rate / monitor.block_frames) + 1
     with mounted(g, 2*monitor.history_frames) as files:
         with watch_output(monitor, files, monitor.history_frames, 0, first_path="/rx.pktclip") as watch:
-            deadline = time.monotonic() + timeout
-            while (remaining := deadline - time.monotonic()) > 0:
-                if capture.error:
-                    raise capture.error
-                if not device.wait(min(remaining, 0.25)):
-                    continue
-                with operation_limit(g, ARCHIVE_OPERATIONS):
-                    _, err = g.call("PWATCH-CAPTURE", time.monotonic_ns(), watch, results=2)
-                checked("PWATCH-CAPTURE", err)
-                if g.call("PWATCH-COUNT", watch):
-                    save_archive_bytes(destination, files.read("/rx.pktclip"))
-                    return
-    raise TimeoutError("timed input did not complete before the capture deadline")
-
-def main(argv=None):
-    parser = argparse.ArgumentParser(prog="radio_bench.packet_monitor", description=__doc__)
-    subs = parser.add_subparsers(dest="command", required=True)
-    tx = subs.add_parser("transmit", help="modulate AX.25 frame bytes and save the transmitted clip")
-    tx.add_argument("frame", help="hexadecimal octets, from destination address through information")
-    tx.add_argument("output", type=Path)
-    tx.add_argument("--rate", type=int, default=48000)
-    tx.add_argument("--history", type=int, metavar="FRAMES")
-    rx = subs.add_parser("receive", help="monitor a PCM16 WAV and save a clip for each received frame")
-    rx.add_argument("wav", type=Path)
-    rx.add_argument("directory", type=Path)
-    rx.add_argument("--history", type=int, metavar="FRAMES")
-    rx.add_argument("--before", type=int, metavar="FRAMES")
-    rx.add_argument("--after", type=int, metavar="FRAMES")
-    rx.add_argument("--window", type=int, nargs=2, metavar=("FIRST", "END"),
-                    help="also save this sample interval, including when no packet decodes")
-    live = subs.add_parser("listen", help="save the first packet received on a named PipeWire input")
-    live.add_argument("output", type=Path)
-    live.add_argument("--node", default="akashic-packet-monitor")
-    live.add_argument("--rate", type=int, default=48000)
-    live.add_argument("--block", type=int, default=480, metavar="FRAMES")
-    live.add_argument("--history", type=int, metavar="FRAMES")
-    live.add_argument("--queue-frames", type=int, help="capture queue capacity, default 16 blocks")
-    live.add_argument("--timeout", type=float, default=30, metavar="SECONDS")
-    listing = subs.add_parser("inspect", help="show frame bytes, timing, levels and available audio")
-    listing.add_argument("files", nargs="+", type=Path)
-    export = subs.add_parser("export", help="write one WAV per recorded span into a new directory")
-    export.add_argument("file", type=Path)
-    export.add_argument("directory", type=Path)
-    play = subs.add_parser("replay", help="decode the saved spans on their original clock")
-    play.add_argument("file", type=Path)
-    args = parser.parse_args(argv)
-    try:
-        if args.command == "transmit":
-            raw = bytes.fromhex(args.frame)
-            if not raw:
-                raise ValueError("a transmitted frame requires at least one octet")
-            with PacketMonitor(open_guest(), args.rate, args.history if args.history is not None else args.rate*3) as monitor:
-                transmit_file(monitor, raw, args.output)
-            print(args.output)
-        elif args.command == "receive":
-            _receive(args)
-        elif args.command == "listen":
-            guest = open_guest()
-            from host_audio.pipewire import PipeWireCapture
-            history = args.history if args.history is not None else args.rate*3
-            with PacketMonitor(guest, args.rate, history, block_frames=args.block) as monitor:
-                device = guest.machine.memory.mmio.audio_input
-                with PipeWireCapture(device, name=args.node, channels=1, max_block_frames=args.block,
-                                     queue_frames=args.queue_frames if args.queue_frames is not None else 16*args.block) as capture:
-                    print(f"Connect the audio source to {args.node} using pw-link", flush=True)
-                    _listen(monitor, capture, args.timeout, args.output)
-            print(args.output)
-        elif args.command == "inspect":
-            for file in args.files:
-                g = open_guest()
-                with open_recording(g, file.read_bytes()) as (_, clip):
-                    g.call("PCLIP-INSPECT", clip, results=0)
-                    print(f"{file}\n{g.machine.drain_uart_output().decode()}", end="")
-        elif args.command == "replay":
-            frames = replay(args.file.read_bytes())
-            for event in frames:
-                print(f"{event.sender or '?'} > {event.destination or '?'}  "
-                      f"clock {event.clock}, sample {event.sample}  {event.raw.hex(' ')}")
-            print(f"{len(frames)} decoded")
-        else:
-            g = open_guest()
-            with open_recording(g, args.file.read_bytes()) as (_, clip), mounted(g, args.file.stat().st_size) as output:
-                args.directory.mkdir()
-                cursor = 0
-                while True:
-                    with operation_limit(g, ARCHIVE_OPERATIONS):
-                        cursor, done, err = g.call("PCLIP-EXPORT-STEP", *output.path("/"), cursor, clip, results=3)
-                    checked("PCLIP-EXPORT-STEP", err)
-                    copy_published(output, args.directory)
-                    if done:
-                        break
-    except (ValueError, OSError, KeyError, wave.Error, zipfile.BadZipFile, EOFError) as e:
-        print(f"{parser.prog}: {e}", file=sys.stderr)
-        return 1
-    return 0
+            with operation_limit(g, ARCHIVE_OPERATIONS * blocks):
+                checked("PWATCH-LISTEN", g.call("PWATCH-LISTEN", g.call("bench-until-xt"), deadline,
+                                                watch))
+            if not g.call("PWATCH-COUNT", watch):
+                raise TimeoutError("no frame arrived before the guest's deadline")
+            save_archive_bytes(destination, files.read("/rx.pktclip"))
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+def inspect(g, archive):
+    """PCLIP-INSPECT's report on the archive's bytes."""
+    with open_recording(g, archive) as (_, clip):
+        g.machine.drain_uart_output()
+        g.call("PCLIP-INSPECT", clip, results=0)
+        return g.machine.drain_uart_output().decode()
+
+
+def export(g, archive, directory):
+    """Export the archive's data spans as WAV files, with its report, through
+    PCLIP-EXPORT-DIR, and copy them into DIRECTORY, which must not exist. An
+    archive that fails its checks leaves no directory."""
+    with open_recording(g, archive) as (_, clip), mounted(g, len(archive)) as output:
+        with operation_limit(g, ARCHIVE_OPERATIONS * (g.call("PCLIP-SPANS", clip) + 1)):
+            _cursor, err = g.call("PCLIP-EXPORT-DIR", *output.path("/"), clip, results=2)
+        checked("PCLIP-EXPORT-DIR", err)
+        directory.mkdir()
+        return copy_published(output, directory)
