@@ -25,6 +25,9 @@ for with `--set outside`.
 
 - Port MegaPad's audio output device from Python to native C++, as the
   audio input device is ported.
+- Design audio hardware for the chip: input and output paths in RTL. The
+  audio input device exists only in the emulator and the simulator, and the
+  chip has no audio path.
 - Compact the mailbox's segment file, so space held by removed messages
   returns. Compaction pauses the station while it runs. Design it around
   the multicore direction: the receiver keeps its own core, and compaction
@@ -34,8 +37,6 @@ for with `--set outside`.
   as the rows. Two candidates: the ledger work in
   `akashic/persistence/reclaim.f`, and letting the B+tree rewrite a page
   that its open proposal already owns instead of copying it again.
-- Decide whether the audio input device gets RTL. Today it exists only in
-  the emulator and the simulator; the chip has no audio path.
 - Add a second modem mode. The packet monitor and its replay are written
   for Bell 202 alone.
 - Qualify the physical paths: audio hardware, transmitter keying, and
