@@ -66,7 +66,7 @@ def until(lookup, explanation, processes=()):
 
 
 @contextmanager
-def graph(directory, wav, device, queue_frames, cap, observe=None):
+def graph(directory, wav, device, queue_frames, cap, timing=False):
     env = {**os.environ, "XDG_RUNTIME_DIR": str(directory), "PIPEWIRE_RUNTIME_DIR": str(directory),
            "PIPEWIRE_REMOTE": "pipewire-0", "XDG_CONFIG_HOME": str(directory),
            "XDG_STATE_HOME": str(directory)}
@@ -81,7 +81,7 @@ def graph(directory, wav, device, queue_frames, cap, observe=None):
         until(lambda: (directory/"pipewire-0").is_socket(), "private graph socket", [server])
         capture = held.enter_context(PipeWireCapture(device, name="mp64-capture", channels=1,
                     max_block_frames=PERIOD, queue_frames=queue_frames, environment=env, helper=cap,
-                    observe=observe))
+                    timing=timing))
         player = launch(["pw-cat", "--playback", "--target", "0", "--latency", str(PERIOD),
                          "-P", '{ node.name = reference-player adapter.auto-port-config = '
                          '{ mode = dsp position = preserve } }', str(wav)])
@@ -95,7 +95,7 @@ def graph(directory, wav, device, queue_frames, cap, observe=None):
             source = until(lambda: port("-o", "reference-player"), "reference output", children)
             sink = until(lambda: port("-i", "mp64-capture"), "capture input", children)
             subprocess.run(["pw-link", source, sink], env=env, check=True, timeout=2)
-            if not capture.started.wait(3):
+            if not capture.wait_started(3):
                 raise TimeoutError("no clocked capture after connecting the virtual ports")
             yield capture
         except Exception:
@@ -124,15 +124,14 @@ def summarize(values):
 
 
 class HandoffTrace:
+    """Each block's handoff times, from the transport times the capture
+    reader records on the block."""
+
     def __init__(self):
-        self.pending = {}
         self.rows = []
 
-    def observed(self, clock, first, sent_ns, received_ns):
-        self.pending[clock, first] = sent_ns, received_ns
-
     def serviced(self, block, began, cpu_ns):
-        sent, received = self.pending.pop((block.clock, block.first))
+        sent, received = block.sent_ns, block.received_ns
         assert 0 < sent <= received <= began
         self.rows.append((sent - block.ready_ns, received - sent, began - received, cpu_ns))
 
@@ -158,8 +157,7 @@ def trial(directory, duration, *, recovery=False, detailed=False):
     pcm_digest = hashlib.sha256()
     end = duration * RATE
     handoffs = HandoffTrace() if detailed else None
-    observe = handoffs.observed if handoffs else None
-    with graph(directory, wav, device, queue_frames, helper, observe) as capture:
+    with graph(directory, wav, device, queue_frames, helper, detailed) as capture:
         until_wall = time.monotonic() + duration + 4
         while processed < end:
             if capture.error:
