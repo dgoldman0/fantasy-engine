@@ -30,7 +30,8 @@ LAUNCH_VARIABLES = frozenset(("MEGAPAD_ROOT", "LM1_ROOT", "AKASHIC_E2FSPROGS_TOO
 # Lab, Observatory and Worlds, audio output and the sound synthesis
 # libraries, and data graphics, the plots, waveforms and instruments of the
 # rich terminal's series path, which only those applets use.  Amateur radio
-# is a track of its own outside the release (dev/ideas/amateur-radio.md): its
+# is a track of its own outside the release (its plan is Akashic's
+# docs/communications/AMATEUR-RADIO-PLAN.md): its
 # packet protocols, stations, recordings and audio input, and the bench that
 # qualifies them against Dire Wolf and a private PipeWire graph.  All of
 # these stay in their repositories and run when asked for with

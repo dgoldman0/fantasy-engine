@@ -9,7 +9,7 @@ from radio_bench.guest_files import mounted, operation_limit
 from radio_bench.packet_recording import Recording
 
 
-REFERENCE = Path(__file__).resolve().parents[1] / "dev/radio/evidence/packet-monitor-20261205"
+REFERENCE = Path(__file__).resolve().parent / "fixtures/radio/packet-monitor-20261205"
 CALLBACK = (
     "VARIABLE reference-count",
     ": reference-frame ( obs target -- ior )"

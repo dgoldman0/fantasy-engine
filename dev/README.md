@@ -38,6 +38,3 @@ The topic files so far:
   Workshop view of a save to jobs that resume after a restart.
 - [engine-speed.md](ideas/engine-speed.md): what a November 2026 study left
   open in the host speed of the emulator and the simulator.
-- [amateur-radio.md](ideas/amateur-radio.md): the amateur-radio track,
-  outside the first release: what it holds, where its bench and evidence
-  live, and the directions still open.
