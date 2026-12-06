@@ -18,10 +18,10 @@ N0CALL-1 and N0CALL-2 each send ten numbered frames. Each payload includes a zer
 
 | Receiver rate | Sender | Active sample interval, end excluded | White-noise seed | Clean | Noisy | Dire Wolf, noisy |
 | --- | --- | --- | --- | --- | --- | --- |
-| 48,000 Hz | N0CALL-1 | 17–154537 | 262202 | 10/10 | 10/10 | 10/10 |
-| 48,000 Hz | N0CALL-2 | 48–154568 | 262203 | 10/10 | 10/10 | 10/10 |
-| 44,100 Hz | N0CALL-1 | 17–141988 | 262202 | 10/10 | 10/10 | 10/10 |
-| 44,100 Hz | N0CALL-2 | 48–142019 | 262203 | 10/10 | 10/10 | 10/10 |
+| 48,000 Hz | N0CALL-1 | 17–157737 | 262202 | 10/10 | 10/10 | 10/10 |
+| 48,000 Hz | N0CALL-2 | 48–157728 | 262203 | 10/10 | 10/10 | 10/10 |
+| 44,100 Hz | N0CALL-1 | 17–144928 | 262202 | 10/10 | 10/10 | 10/10 |
+| 44,100 Hz | N0CALL-2 | 48–144922 | 262203 | 10/10 | 10/10 | 10/10 |
 
 The channel generates independent uniform noise samples across the discrete baseband, from DC to half the sample rate. It scales the noise against the clean audio in the active interval, rounds and saturates each delivered sample, then measures signal energy divided by delivered error energy over the same interval. All four captures measured 18.000 dB to three decimal places. The fixture records the SHA-256 of each noisy PCM stream and the corresponding packet bytes after independent decoding. The tests regenerate the recordings in RAM. [Frozen fixture identities](../../tests/fixtures/packet-audio.json)
 

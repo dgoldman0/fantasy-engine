@@ -20,7 +20,8 @@ def test_two_booted_stations_clean_and_noisy():
             seed = 262202 + direction
             noisy, measured = clean.with_noise(18, seed, active)
             assert abs(measured-18) < 0.01
-            fixture = next(r for r in frozen if r["rate"] == rate and r["sender"] == local.call)
+            sender = f"{local.call}-{local.ssid}"
+            fixture = next(r for r in frozen if r["rate"] == rate and r["sender"] == sender)
             assert (seed, list(active), digest(noisy.pcm), digest(b"".join(expected))) == (
                 fixture["seed"], fixture["active"], fixture["pcm_sha256"], fixture["packet_sha256"])
             for mode, channel in (("clean", clean), ("noise", noisy)):

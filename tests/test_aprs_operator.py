@@ -21,8 +21,10 @@ def test_two_disks_exchange_retry_and_show_guest_state(tmp_path):
     assert request.startswith(b"\xc0\x00") and request.endswith(b":NOCALL   :Testing{003\xc0")
     receiver = DiskStation(right)
     bad = b"\xc0\x00invalid AX.25\xc0"
+    # The station counts an unusable frame as a discard and keeps polling.
     wire, _, err = receiver.tick(12, bad + request)
-    assert err == -24 and wire == b""
+    assert err == 0 and wire == b""
+    assert receiver.g.call("STATION-DISCARDS", receiver.station, results=2) == (1, -24)
     first_ack, status, err = receiver.tick(12)
     assert (status, err) == (0, 0) and first_ack.endswith(b":N0CALL-14:ack003\xc0")
     assert sender.tick(40) == (b"", 4, 0)
