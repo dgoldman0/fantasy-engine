@@ -10,7 +10,7 @@ import pytest
 
 from fantasy_engine.testing.runner import Runner, launch_key
 from fantasy_engine.testing.store import Store
-from fantasy_engine.testing.suites import AkashicRepo, Locations, PytestRepo, Unit
+from fantasy_engine.testing.suites import AkashicRepo, FantasyEngineRepo, Locations, PytestRepo, Unit
 
 TESTS = {
     "test_a.py": """
@@ -959,6 +959,27 @@ def test_locations_name_a_repository_path_alike_from_every_checkout(tmp_path):
     assert places.path("/usr/lib/x") == "/usr/lib/x"
     # A repository this workspace lacks names no file.
     assert places.path("@lm1/emu/x.py") == "@lm1/emu/x.py"
+
+
+def test_fantasy_engine_units_find_the_run_workspace_alike_from_every_checkout(tmp_path):
+    # One workspace holds the checkout; another reaches it through a link,
+    # as a worktree's workspace does.
+    real = tmp_path / "real"
+    (real / "fantasy-engine").mkdir(parents=True)
+    linked = tmp_path / "linked"
+    linked.mkdir()
+    (linked / "fantasy-engine").symlink_to(real / "fantasy-engine")
+    keys = set()
+    for workspace in (real, linked):
+        repo = FantasyEngineRepo(workspace / "fantasy-engine", workspace)
+        launch = repo.launch(Unit(repo, "tests/test_x.py"), "python3")
+        assert launch.env["FE_WORKSPACE"] == str(workspace)
+        assert launch.env["MEGAPAD_ROOT"] == str(workspace / "megapad")
+        places = Locations([repo])
+        assert places.name(str(workspace)) == "@workspace"
+        assert places.path("@workspace/megapad") == str(workspace / "megapad")
+        keys.add(launch_key(launch.argv, launch.cwd, launch.env, "python3", places))
+    assert len(keys) == 1
 
 
 LISTS_ITS_FOLDER = """

@@ -24,35 +24,32 @@ from ..workspace import FANTASY_ENGINE_ROOT, workspace_root
 # cannot split the record.  A unit that does not read them never sees them,
 # and one that does gets the same value from every caller in a workspace.
 LAUNCH_VARIABLES = frozenset(("MEGAPAD_ROOT", "LM1_ROOT", "AKASHIC_E2FSPROGS_TOOL_DIR",
-                              "AKASHIC_EXT4_BACKEND"))
+                              "AKASHIC_EXT4_BACKEND", "FE_WORKSPACE"))
 
-# The amateur-radio Practice develops alongside the five first-release Practices.
-# These qualifications boot stations from the selected component checkouts.
-PACKET_STATION_TESTS = frozenset((
-    "tests/test_packet_exchange.py", "tests/test_packet_rate_conversion.py",
-    "tests/test_packet_receiver_timing.py", "tests/test_packet_live_loopback.py",
-    "tests/test_packet_live_gap.py", "tests/test_packet_live_cycles.py",
-    "tests/test_packet_live_diagnostics.py", "tests/test_packet_monitor.py",
-    "tests/test_packet_clip_exchange.py", "tests/test_packet_monitor_exchange.py", "tests/test_aprs_station.py", "tests/test_aprs_operator.py",
-    "tests/test_aprs_audio_clock.py", "tests/test_aprs_firmware.py", "tests/test_direwolf_audio.py", "tests/test_direwolf_kiss.py",
-))
-
-# Units for what the first release leaves out (decision 35): Sound Lab,
-# Observatory and Worlds, audio output and the sound synthesis libraries,
-# and data graphics, the plots, waveforms and instruments of the rich
-# terminal's series path, which only those applets use.  They stay in their
-# repositories and run when asked for with ``--set outside``.
+# Units for what the first release leaves out.  Decision 35 leaves out Sound
+# Lab, Observatory and Worlds, audio output and the sound synthesis
+# libraries, and data graphics, the plots, waveforms and instruments of the
+# rich terminal's series path, which only those applets use.  Amateur radio
+# is a track of its own outside the release (dev/ideas/amateur-radio.md): its
+# packet protocols, stations, recordings and audio input, and the bench that
+# qualifies them against Dire Wolf and a private PipeWire graph.  All of
+# these stay in their repositories and run when asked for with
+# ``--set outside``.
 OUTSIDE_RELEASE: frozenset[str] = frozenset((
-    *("fantasy-engine:" + name for name in PACKET_STATION_TESTS),
-    "akashic:local_testing/test_packet_clip.py",
-    "akashic:local_testing/test_radio_packet_monitor.py",
-    "akashic:local_testing/test_radio_kiss_station.py",
-    "akashic:local_testing/test_radio_audio_station.py",
-    "akashic:local_testing/test_radio_station.py",
-    "akashic:local_testing/test_radio_station_volume.py",
-    "akashic:local_testing/test_radio_station_boot.py",
-    "akashic:local_testing/test_packet_modem_cycles.py",
-    "akashic:local_testing/test_audio_capture_blocks.py",
+    # Amateur radio
+    *("fantasy-engine:tests/%s.py" % name for name in (
+        "test_aprs_audio_clock", "test_aprs_firmware", "test_aprs_operator",
+        "test_aprs_station", "test_direwolf_audio", "test_direwolf_kiss",
+        "test_packet_clip_exchange", "test_packet_exchange", "test_packet_live_cycles",
+        "test_packet_live_diagnostics", "test_packet_live_gap", "test_packet_live_loopback",
+        "test_packet_monitor", "test_packet_monitor_exchange", "test_packet_rate_conversion",
+        "test_packet_receiver_timing", "test_radio_channel")),
+    *("akashic:local_testing/%s.py" % name for name in (
+        "test_afsk1200", "test_aprs_message", "test_audio_capture_blocks", "test_ax25_kiss",
+        "test_hdlc", "test_packet_clip", "test_packet_modem_cycles", "test_packet_observe",
+        "test_packet_station", "test_radio_audio_station", "test_radio_delivery",
+        "test_radio_kiss_station", "test_radio_packet_monitor", "test_radio_station",
+        "test_radio_station_boot", "test_radio_station_volume")),
     "megapad:tests/test_audio_input.py",
     "megapad:tests/test_pipewire_capture_clock.py",
     # Sound Lab, Observatory and Worlds
@@ -317,13 +314,22 @@ class AkashicRepo(PytestRepo):
 
 
 class FantasyEngineRepo(PytestRepo):
+    """Fantasy Engine's own tests.  Those that drive the other repositories
+    find them through FE_WORKSPACE, and MegaPad through MEGAPAD_ROOT, both
+    always the run's workspace.  A checkout reached through a link would
+    otherwise resolve to the folder around its target, and the tool's own
+    checkout may serve the import of fantasy_engine."""
+
     name = "fantasy-engine"
+
+    def __init__(self, root: Path, workspace: Path):
+        super().__init__(root)
+        self.workspace = Path(workspace)
 
     def launch(self, unit: Unit, python: str) -> Launch:
         launch = super().launch(unit, python)
-        if unit.name in PACKET_STATION_TESTS:
-            launch.env["FE_WORKSPACE"] = str(self.root.parent)
-            launch.env["MEGAPAD_ROOT"] = str(self.root.parent / "megapad")
+        launch.env["FE_WORKSPACE"] = str(self.workspace)
+        launch.env["MEGAPAD_ROOT"] = str(self.workspace / "megapad")
         return launch
 
 
@@ -498,7 +504,7 @@ def repositories(root: Path | None = None) -> list[Repo]:
         AkashicRepo(root / "akashic", megapad),
         lm1,
         FantasyEngineRepo(FANTASY_ENGINE_ROOT if root == FANTASY_ENGINE_ROOT.parent
-                          else root / "fantasy-engine"),
+                          else root / "fantasy-engine", root),
     ]
     return [repo for repo in repos if repo.present()]
 
@@ -531,12 +537,17 @@ class Locations:
 
     def __init__(self, repos: list[Repo]):
         roots: dict[str, str] = {}
-        for repo in repos:
-            for form in (os.path.abspath(repo.root), os.path.realpath(repo.root)):
-                roots.setdefault(form.rstrip(os.sep) or os.sep, repo.name)
+        folders = [(repo.name, repo.root) for repo in repos]
+        # The workspace that holds the repositories is named too, so a launch
+        # that names it, as Fantasy Engine's does, is alike from every one.
+        folders += [("workspace", repo.workspace) for repo in repos
+                    if isinstance(repo, FantasyEngineRepo)]
+        for name, folder in folders:
+            for form in (os.path.abspath(folder), os.path.realpath(folder)):
+                roots.setdefault(form.rstrip(os.sep) or os.sep, name)
         # The longest folder first, so a repository inside another wins.
         self._roots = sorted(roots.items(), key=lambda item: -len(item[0]))
-        self._folders = {repo.name: os.path.abspath(repo.root) for repo in repos}
+        self._folders = {name: os.path.abspath(folder) for name, folder in folders}
         self._ignored: dict[str, list[str]] = {}
 
     def ignored(self, folder: str) -> frozenset[str]:
@@ -547,7 +558,7 @@ class Locations:
         if not name.startswith("@"):
             return frozenset()
         repo, _, inner = name[1:].partition("/")
-        if repo not in self._folders:
+        if repo not in self._folders or repo == "workspace":
             return frozenset()
         if repo not in self._ignored:
             try:
