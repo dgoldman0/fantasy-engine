@@ -402,8 +402,9 @@ All were taken on 2026-10-27, except decisions 35 and 36, taken on
     for a later release.
 41. The first release's Agent works with at least the two leading AI
     providers, OpenAI and Anthropic (decided 2026-11-25). The user picks the
-    provider in the Agent's settings and gives its key or sign-in, which
-    lives only in memory (decision 40).
+    provider in the Agent's settings and gives its API key, which lives only
+    in memory (decision 40). Signing in with a ChatGPT account, as Codex
+    does, waits for a later release (decided 2026-12-08).
 42. The rich terminal offers a choice of looks by the second release at the
     latest (decided 2026-12-04). Beside the look it has today, a person
     selects a print look, drawn for a touch, colour e-paper panel, or a
