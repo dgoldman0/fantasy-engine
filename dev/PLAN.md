@@ -764,6 +764,13 @@ a folder that also holds the trees under test therefore lets a unit be
 skipped although its inputs changed. The default record file, under
 `~/.cache`, has a folder of its own and is not affected.
 
+Since 2026-12-11 the tool can run up to three units at once (commit
+651ab92). It starts a unit beside others only while their recorded peaks
+stay within a memory budget, keeps alone the units that cannot share the
+machine, and records each unit's measured peak. A release set took 2 h
+36 min this way, against 5.1 h one unit at a time, and every result matched
+the record.
+
 ### Part 2. Storage: ext4
 
 One of the three leading items (Decided): reasonable ext4 support, not
@@ -1040,7 +1047,13 @@ microcore stacks.
 - **3e. Microcore gaps.** Before microcore simulation is built, the RTL
   microcore widens to 32 registers and decodes the REX prefix's extension
   bits as the full core does, and boot gives microcores their stacks. A test
-  runs R16 to R31 on a microcore in both the RTL and the emulator.
+  runs R16 to R31 on a microcore in both the RTL and the emulator. Done on
+  2026-12-11 apart from the stacks (MegaPad 061e237b): both cores decode REX
+  through one shared function, and two R16-R31 programs leave the same
+  registers, flags and memory on the RTL microcore, alone and in a cluster,
+  and on the emulator's. The stacks come with the kernel contract of 3g, as
+  MegaPad's `docs/multicore-simulator-plan.md` decision 6 has it, since
+  their size follows the kernels' spill area.
 - **3f. The tile engine's accumulator** (Decided 2026-11-20). The simulator
   implements the full-width TACC family with the emulator's results, and
   `TACC.STORE`'s route into a chiplet's window, since borrowed tile work
@@ -1122,7 +1135,12 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   and what each opens with, and Desk realizes them when the Practice
   activates. `docs/runtime/practice.md` already splits the roles this way:
   the Practice owns the declaration, and Desk owns layout, focus and
-  activation order.
+  activation order. Done on 2026-12-11 (Akashic ba5d37b6a): the
+  description's `[[practice.entry]]` and `[[practice.offer]]` rows name
+  components, enrollment writes them as the manifest's lenses, Desk opens
+  the entry lenses after the residents and offers the rest on its launcher,
+  and the image's boot opens nothing itself. What each lens opens with
+  arrives with 5b's bindings.
 - **5b. Bindings** for each configuration's resources: documents, sample
   files and library roots.
 - **5c. Proper enrollment.** Release images enroll their Practice properly
@@ -1283,8 +1301,10 @@ One of the three leading items (Decided). It runs alongside Parts 2 to 7.
     byte, halfword or 32-bit store guarantees about the rest of its word,
     and `CAS.TAGGED` and `FAA` atomic across the tiles that share memory.
     The atomics run inside the crossbar as single requests, which also
-    serves a future network between clusters. Today they are atomic only
-    within a tile (`rtl/doc/04-memory.md`). 8e builds the model and 8g
+    serves a future network between clusters. Done on 2026-12-11 (LM1
+    57a45ba): `spec/05-memory-gc.md` §6 makes the model sequentially
+    consistent, since the crossbar's grants put every access in one order
+    and each thread has one access in flight. 8e built the model and 8g
     tests it.
   - Once D8 has chosen the topology, list the features between clusters
     that the release builds and tests: the network, DMA and cross-cluster
@@ -1360,18 +1380,18 @@ One of the three leading items (Decided). It runs alongside Parts 2 to 7.
 
   Two parts of that work are release requirements (decided 2026-11-22):
 
-  - The cluster's shared memory keeps 8b's memory model. Today a core can
-    drop a request the crossbar does not grant; it waits for the grant
-    instead. The crossbar carries byte enables, so a byte,
-    halfword or 32-bit store leaves the rest of its word intact; today such
-    a store to shared memory writes all eight bytes. Each response returns
-    to the request it answers, and `CAS.TAGGED` and `FAA` run as single
-    atomic requests.
+  - The cluster's shared memory keeps 8b's memory model. A core waits for
+    the crossbar's grant, the crossbar carries byte enables, so a byte,
+    halfword or 32-bit store leaves the rest of its word intact, each
+    response returns to the request it answers, and `CAS.TAGGED` and `FAA`
+    run as single atomic requests. Done on 2026-12-11 (LM1 8500d64).
   - A thread that waits on memory gives the core to another ready thread,
-    as `spec/03-core.md` §4.2 promises. Today the core switches threads only
-    between instructions, so one thread's memory wait stalls all four. A
-    bench runs four threads against realistic memory latency and shows the
-    core kept busy while a thread waits.
+    as `spec/03-core.md` §4.2 promises. Done on 2026-12-11 for the
+    cluster's shared memory (LM1 43539a1). A bench runs four threads at
+    latencies of 4 and 50 cycles, and the core is busy in 92% and 81% of
+    the cycles a thread waits, against 20% and 2% without the hand-over. A
+    wait on the tile's own memory, answered the next cycle, still holds the
+    core. What the hand-over costs in area is not yet synthesized.
 - **8f. Toolchain.** The assembler and compiler follow any ISA changes. They
   build the Lisp runtime image that MegaPad loads.
 - **8g. Verification.** Link conformance tests are shared by the chiplet
@@ -1386,9 +1406,9 @@ One of the three leading items (Decided). It runs alongside Parts 2 to 7.
   cluster's memory model is tested on the RTL and both models under
   contention: requests from every tile at once, byte stores side by side in
   one word, and atomics racing across tiles (decided 2026-11-22). For that
-  the models gain a cluster's shared memory, which they lack today: each of
-  their tiles keeps its own memory and old generation, where the spec puts
-  the old generation in the cluster's shared memory.
+  the models gained a cluster's shared memory on 2026-12-11 (LM1 650c2d5),
+  with the old generation in it where the spec puts it, and the
+  memory-model programs run on the RTL and on both models.
 
 Done when the simulator loads the chiplet module, MegaPad boots the chiplet
 over the link and runs Lisp work sent from KDOS, and both RTL sides pass the
