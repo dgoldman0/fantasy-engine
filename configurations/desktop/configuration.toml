@@ -334,6 +334,22 @@ sources = ["org.akashic.daybook"]
 action = "agent.run.request"
 component = "org.akashic.agent"
 
+# Who reads and who writes the places the Practice binds, unless a binding
+# names its own: the person's file tools, Pad and File Explorer, write
+# them.  An applet's own description grants it nothing there.
+[practice.places]
+writers = ["org.akashic.pad", "org.akashic.fexplorer"]
+
+# The place the person's documents go: the user volume's documents
+# folder, which the volume's boot declares, with the documents role.
+[[practice.binding]]
+name = "documents"
+label = "Documents"
+volume = "user"
+folder = "/documents"
+access = "writable"
+roles = ["documents"]
+
 [agent]
 # The providers the Agent offers, in this order, as the first field of its
 # run settings.  Each takes an API key the user gives in the Agent, held
