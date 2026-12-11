@@ -421,12 +421,14 @@ class Store:
         return {"started": row[0], "finished": row[1], "mode": row[2],
                 "heads": json.loads(row[3]), "workspace": row[4]}
 
-    def record(self, result: Result) -> None:
+    def record(self, result: Result, peak_kib: int | None = None) -> None:
         """Keep RESULT, and drop what it supersedes (see the module's notes):
         after a pass, the unit's older passes from the same workspace, its
         older passes from workspaces that no longer exist or were never
         named, and any older result that is no pass; after any other
-        result, the older results that are no pass."""
+        result, the older results that are no pass.  PEAK_KIB, when given,
+        becomes the unit's peak in the same transaction, so that recording
+        a unit commits to the drive once."""
 
         blob = zlib.compress(json.dumps(result.inputs, sort_keys=True).encode(), 6)
         with self.db:
@@ -436,6 +438,8 @@ class Store:
                 (result.unit, result.run_id, result.outcome, result.duration,
                  result.finished, result.launch_key, blob, result.note),
             )
+            if peak_kib is not None:
+                self._write_peak(result.unit, peak_kib, result.run_id)
             rows = self.db.execute(
                 "SELECT results.run_id, results.outcome, results.finished, runs.workspace "
                 "FROM results LEFT JOIN runs ON runs.run_id = results.run_id "
@@ -512,11 +516,15 @@ class Store:
     # -- memory peaks --------------------------------------------------------
 
     def record_peak(self, unit: str, kib: int, run_id: str) -> None:
-        """Keep KIB as UNIT's peak, measured in run RUN_ID."""
+        """Keep KIB as UNIT's peak, measured in run RUN_ID.  A unit's run
+        records its peak with its result (``record``)."""
         with self.db:
-            self.db.execute(
-                "INSERT OR REPLACE INTO peaks (unit, peak_kib, run_id, measured) "
-                "VALUES (?, ?, ?, ?)", (unit, int(kib), run_id, time.time()))
+            self._write_peak(unit, kib, run_id)
+
+    def _write_peak(self, unit: str, kib: int, run_id: str) -> None:
+        self.db.execute(
+            "INSERT OR REPLACE INTO peaks (unit, peak_kib, run_id, measured) "
+            "VALUES (?, ?, ?, ?)", (unit, int(kib), run_id, time.time()))
 
     def peaks(self) -> dict[str, int]:
         """Each unit's latest measured peak, in KiB."""

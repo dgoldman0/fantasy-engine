@@ -879,13 +879,12 @@ class Runner:
         described = self.store.describe(attempt.inputs, attempt.unrecordable, self.locations)
         if outcome == "unsettled":
             summary.unsettled.append(unit.id)
-        self.store.record(Result(unit.id, run_id, outcome, duration, time.time(),
-                                 plan.key, described, attempt.note))
         peak = attempt.peak_kib
         if attempt.timed_out:
             # Stopped early, it may not have reached its usual peak.
             peak = max(peak, peaks.get(unit.id, 0))
-        self.store.record_peak(unit.id, peak, run_id)
+        self.store.record(Result(unit.id, run_id, outcome, duration, time.time(),
+                                 plan.key, described, attempt.note), peak_kib=peak)
         peaks[unit.id] = peak
         shutil.rmtree(plan.partial, ignore_errors=True)
         # Its files in RAM go now rather than when its place is next used.
