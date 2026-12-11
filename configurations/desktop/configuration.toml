@@ -9,27 +9,30 @@ title = "Desktop"
 description = "Desk with Pad, File Explorer, Daybook, Grid and the Agent, and Streams on the launcher."
 
 [practice]
-# Built-in applets Desk offers on its launcher without opening them.
-offer = ["streams"]
 # The component the Practice names as its agent principal: Desk lends
 # its authority service to it alone.
 agent = "org.akashic.agent"
 
-# The applets Desk opens in tiles, in order.
+# The lenses Desk opens in tiles when the Practice starts, in order, by
+# their applets' components.  Desk offers each on its launcher too.
 [[practice.entry]]
-applet = "pad"
+component = "org.akashic.pad"
 
 [[practice.entry]]
-applet = "file-explorer"
+component = "org.akashic.fexplorer"
 
 [[practice.entry]]
-applet = "daybook"
+component = "org.akashic.daybook"
 
 [[practice.entry]]
-applet = "grid"
+component = "org.akashic.grid"
 
 [[practice.entry]]
-applet = "agent"
+component = "org.akashic.agent"
+
+# A lens Desk offers on its launcher without opening it.
+[[practice.offer]]
+component = "org.akashic.streams"
 
 # The residents Desk runs before any lens, in order, with the shell roles
 # each may take.  The Agent's comes first, so Desk ticks its runtime and

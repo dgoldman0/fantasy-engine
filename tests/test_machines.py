@@ -179,7 +179,7 @@ def test_a_build_in_development_mode_keeps_the_user_volume(tmp_path, monkeypatch
         pytest.skip(str(error))
     folder = _own(tmp_path, "pad", (
         "[configuration]\nformat = 1\ntitle = \"Desk with Pad\"\n"
-        "[[practice.entry]]\napplet = \"pad\"\n[volumes.user]\nsize-mib = 16\n"
+        "[[practice.entry]]\ncomponent = \"org.akashic.pad\"\n[volumes.user]\nsize-mib = 16\n"
     ))
     machine = machines.find("pad", tmp_path)
     built = machines.build(machine, trees, log=lambda message: None)

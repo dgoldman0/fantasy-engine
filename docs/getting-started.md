@@ -79,10 +79,14 @@ The file is in TOML, the format Desk's own settings use. Its tables say:
 
 - `[configuration]`: the format, which is `format = 1`, the `title`, and a
   `description`.
-- `[[practice.entry]]`: an application Desk opens in a tile, one table per
-  application, in order: `pad`, `file-explorer`, `daybook`, `grid`, `agent`,
-  `streams` and others. `[practice] offer` lists applications Desk offers on
-  its launcher without opening them.
+- `[[practice.entry]]`: an application Desk opens in a tile when the
+  machine starts, one table per application, in order, each named by its
+  `component`: `org.akashic.pad`, `org.akashic.fexplorer` (File Explorer),
+  `org.akashic.daybook`, `org.akashic.grid`, `org.akashic.agent`,
+  `org.akashic.streams` and others. Desk offers each on its launcher too.
+  `[[practice.offer]]` tables name applications Desk offers on its launcher
+  without opening them. The other `practice` tables, the rules for what may
+  act, are described in Akashic's `docs/runtime/practice-enroll.md`.
 - `[agent] providers`: the providers the Agent offers, in order, which a
   configuration that opens or offers the Agent needs: `anthropic`, `openai`,
   or `scripted`, which answers without a network.
