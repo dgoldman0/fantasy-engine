@@ -1,4 +1,4 @@
-"""Run test units one at a time, skipping those whose inputs haven't changed.
+"""Run test units, skipping those whose inputs haven't changed.
 
 For each unit the runner compares the inputs that each of its passing runs
 on record read with their current contents (the record keeps a pass for
@@ -34,8 +34,34 @@ run.  Every report names it apart from the passes, and a full run counts a
 unit whose tests now all skip, where the selection would have skipped it,
 as a missed input.
 
-Units run sequentially, each in a process of its own, with throwaway files
-in /dev/shm, which is RAM, and a pinned PYTHONHASHSEED.
+Units run one at a time unless a run asks for more, each in a process of its
+own, with throwaway files in /dev/shm, which is RAM, and a pinned
+PYTHONHASHSEED.  Once a second the runner samples what each running unit
+holds: the resident memory of the processes in its session or descended
+from its first process, and its files in RAM.  The largest sample, and no
+less than its largest process's peak, is the unit's peak, which the record
+keeps (``Store.record_peak``).
+
+A run with ``jobs`` above one keeps up to that many units running.  A unit
+starts beside others only while the peaks recorded for it and for the units
+in flight add up to no more than the memory budget, and while no unit in
+flight holds what it needs exclusively (``Repo.exclusive``: MegaPad's units
+hold its test supervisor).  A unit named in ``suites.RUN_ALONE``, one with
+no recorded peak and one whose peak alone passes the budget run alone: each
+starts once nothing runs, and nothing starts beside it.  Those run first,
+one after another, and the rest follow, longest recorded duration first;
+units that hold one resource exclusively count by the length of their whole
+chain, so that it starts early.
+Every unit in flight has a temporary folder of its own, which the launch key
+leaves out as it leaves out TMPDIR.  Each unit is still decided just before
+it starts, so a unit that runs alone has finished before any unit after it
+is decided.  A unit
+that fails, or ends unsettled, while another ran beside it runs again alone
+at the end of the run, and that result is the one recorded.  The report
+names each such unit that then passes: it cannot share the machine.
+
+An interrupt, SIGINT or SIGTERM, ends every unit in flight.  Each keeps its
+partial record, and resumes as the next paragraph describes.
 
 A unit whose run was interrupted, as when the session running it ends,
 resumes after the tests it passed.  The recorder's records and the list of
@@ -62,6 +88,7 @@ import json
 import os
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -72,10 +99,21 @@ from typing import TextIO
 from . import records
 from .recorder.fe_cases import PASSED_ENV, RESUME_ENV, SKIPPED_ENV
 from .store import ALL_SKIPPED, EMPTY, PASSING, Result, Store, workspace_identity
-from .suites import LAUNCH_VARIABLES, Locations, Repo, Unit
+from .suites import LAUNCH_VARIABLES, Launch, Locations, Repo, Unit
 
 RECORDER_DIR = Path(__file__).resolve().parent / "recorder"
 RAM = Path("/dev/shm")
+
+# The memory budget of a parallel run when the caller names none: the run
+# holds one of the machine's two slots for heavy runs, and the other may
+# hold as much again (see the workspace's AGENTS.md).
+DEFAULT_MEMORY_GIB = 3.5
+GIB_KIB = 1 << 20
+# How often the runner samples what its running units hold, and every how
+# many samples it also measures their files in RAM, a walk of each folder.
+SAMPLE_SECONDS = 1.0
+FILES_EVERY = 5
+_PAGE_KIB = os.sysconf("SC_PAGE_SIZE") // 1024
 
 # Variables a unit receives from the caller's environment.  Everything else
 # is left out, so a run's environment is exactly what its key describes.
@@ -115,6 +153,53 @@ def _base_environment() -> dict[str, str]:
         if name.startswith(_PASSED_PREFIXES) and name not in LAUNCH_VARIABLES:
             env[name] = value
     return env
+
+
+def _interrupt(signum, frame) -> None:
+    """SIGTERM stops a run as SIGINT does."""
+    raise KeyboardInterrupt
+
+
+def _process_table() -> dict[int, tuple[int, int, int]]:
+    """Each process's parent, session and resident pages, from /proc."""
+    table: dict[int, tuple[int, int, int]] = {}
+    try:
+        entries = os.scandir("/proc")
+    except OSError:
+        return table
+    with entries:
+        for entry in entries:
+            if not entry.name.isdigit():
+                continue
+            try:
+                with open("/proc/%s/stat" % entry.name, "rb") as handle:
+                    data = handle.read()
+                # The fields after the command's name, which may hold spaces.
+                fields = data[data.rindex(b")") + 2:].split()
+                table[int(entry.name)] = (int(fields[1]), int(fields[3]), int(fields[21]))
+            except (OSError, ValueError, IndexError):
+                continue
+    return table
+
+
+def _folder_kib(path: Path) -> int:
+    """The space the files under PATH take, in KiB; in /dev/shm, memory."""
+    total, folders = 0, [str(path)]
+    while folders:
+        try:
+            with os.scandir(folders.pop()) as entries:
+                for entry in entries:
+                    try:
+                        info = entry.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if stat.S_ISDIR(info.st_mode):
+                        folders.append(entry.path)
+                    else:
+                        total += info.st_blocks * 512
+        except OSError:
+            continue
+    return total // 1024
 
 
 _versions: dict[str, str] = {}
@@ -215,6 +300,65 @@ class Summary:
     ran_seconds: float = 0.0
     missed: list[str] = field(default_factory=list)
     unsettled: list[str] = field(default_factory=list)
+    # How the run shared the machine: the units it let run at once, their
+    # memory budget, its wall time, the most its running units held at
+    # once, and how many ran alone.
+    jobs: int = 1
+    budget_kib: int = 0
+    wall_seconds: float = 0.0
+    held_kib: int = 0
+    alone: int = 0
+    # Units that failed, or ended unsettled, beside others and ran again
+    # alone: those that then passed, and the time of their first attempts.
+    passed_alone: list[str] = field(default_factory=list)
+    beside_seconds: float = 0.0
+
+
+@dataclass
+class Plan:
+    """A unit that is to run: how it launches, and why it runs."""
+
+    unit: Unit
+    launch: Launch
+    env: dict[str, str]
+    key: str
+    decision: Decision
+    resumed: int  # the passed tests of an interrupted attempt it resumes after
+    tool_folders: list[Path]
+    partial: Path
+
+
+@dataclass
+class Attempt:
+    """One run of a unit's process, and what the runner learned of it."""
+
+    plan: Plan
+    place: int  # which of the run's places it holds, and so its folder
+    tmp: Path
+    log_path: Path
+    process: subprocess.Popen
+    started_ns: int  # the unit's start: its interrupted attempt's, if resumed
+    attempt_ns: int  # this process's start
+    resumed: int
+    deadline: float | None
+    alone: bool
+    # The attempt beside other units that this one repeats alone.
+    first: "Attempt | None" = None
+    beside: set[str] = field(default_factory=set)  # units that ran meanwhile
+    timed_out: bool = False
+    samples: int = 0
+    held_kib: int = 0  # at the latest sample
+    files_kib: int = 0
+    peak_kib: int = 0
+    # Set when the process has ended, and when its records are read.
+    ended_ns: int = 0
+    status: int = 0
+    max_rss_kib: int = 0
+    duration: float = 0.0
+    outcome: str = ""
+    note: str = ""
+    inputs: records.Inputs | None = None
+    unrecordable: list[str] = field(default_factory=list)
 
 
 class Runner:
@@ -239,6 +383,8 @@ class Runner:
             partial_root = RAM / "fe-test-partial" / tag
         self.partial_root = Path(partial_root)
         self.heads: dict[str, str] = {}
+        self.next_sample = 0.0
+        self.held_kib = 0  # the most the running units held at one sample
 
     def say(self, text: str) -> None:
         print(text, file=self.out, flush=True)
@@ -265,8 +411,14 @@ class Runner:
         last = self.store.latest(unit.id)
         return last is not None and last.all_skipped
 
-    def run(self, units: list[Unit], *, full: bool = False, dry_run: bool = False) -> Summary:
-        summary = Summary()
+    def run(self, units: list[Unit], *, full: bool = False, dry_run: bool = False,
+            jobs: int = 1, memory_gib: float = DEFAULT_MEMORY_GIB) -> Summary:
+        """Run or skip each of UNITS, up to JOBS at once while the peaks
+        recorded for those running add up to no more than MEMORY_GIB."""
+        if jobs < 1:
+            raise ValueError("a run needs at least one job")
+        summary = Summary(jobs=jobs, budget_kib=int(memory_gib * GIB_KIB))
+        began = time.monotonic()
         now = time.time()
         run_id = "%s.%03d-%04x" % (time.strftime("%Y%m%d-%H%M%S", time.localtime(now)),
                                    int(now * 1000) % 1000, os.getpid() & 0xFFFF)
@@ -278,26 +430,166 @@ class Runner:
         self.say("%s run %s over %d units; %s" % (
             "Dry" if dry_run else mode.capitalize(), run_id, len(units),
             ", ".join("%s %s" % item for item in sorted(self.heads.items()))))
+        if jobs > 1 and not dry_run:
+            self.say("Up to %d units run at once, while the peaks recorded for them "
+                     "add up to %.1f GiB or less." % (jobs, memory_gib))
         for repo in dict.fromkeys(unit.repo for unit in units):
             for note in repo.notes(os.environ):
                 self.say("note: %s" % note)
+        try:
+            terminate = signal.signal(signal.SIGTERM, _interrupt)
+        except ValueError:  # a thread other than the main one cannot
+            terminate = None
         try:
             if not dry_run:
                 # A build can change what units read, so it comes before any
                 # decision; a dry run builds nothing.
                 for repo in dict.fromkeys(unit.repo for unit in units):
                     repo.prepare(_base_environment())
-            for unit in units:
-                self.one(unit, run_id, full=full, dry_run=dry_run, summary=summary)
+            self.schedule(units, run_id, full=full, dry_run=dry_run, summary=summary)
         finally:
+            if terminate is not None:
+                signal.signal(signal.SIGTERM, terminate)
             if not dry_run:
                 self.store.finish_run(run_id)
             shutil.rmtree(self.scratch, ignore_errors=True)
             logs = self.logs_root / run_id
             if logs.is_dir() and not any(logs.iterdir()):
                 logs.rmdir()
+        summary.wall_seconds = time.monotonic() - began
+        summary.held_kib = self.held_kib
         self.report(summary, dry_run=dry_run)
         return summary
+
+    def alone_reason(self, unit: Unit, peaks: dict[str, int], budget_kib: int) -> str | None:
+        """Why UNIT runs alone in a parallel run, or None when it may share."""
+        if unit.alone:
+            return unit.alone
+        peak = peaks.get(unit.id)
+        if peak is None:
+            return "it has no recorded peak"
+        if peak > budget_kib:
+            return "its recorded peak, %d MiB, is above the budget" % (peak // 1024)
+        return None
+
+    def order(self, units: list[Unit], peaks: dict[str, int],
+              budget_kib: int) -> list[tuple[Unit, Attempt | None]]:
+        """The queue of a parallel run: the units that run alone first, in
+        their order, then the rest, the longest recorded duration first, so
+        that no long unit is left to end the run.
+
+        Units that hold the same resource exclusively run one after another,
+        a chain as long as their durations together, so each counts by its
+        chain's length: a long chain of short units, such as MegaPad's,
+        starts early and runs beside the rest instead of ending the run in
+        one place while the others stand idle."""
+        durations = self.store.latest_durations()
+        alone = [unit for unit in units if self.alone_reason(unit, peaks, budget_kib)]
+        shared = [unit for unit in units if not self.alone_reason(unit, peaks, budget_kib)]
+        chains: dict[str, float] = {}
+        for unit in shared:
+            resource = unit.repo.exclusive(unit)
+            if resource is not None:
+                chains[resource] = chains.get(resource, 0.0) + durations.get(unit.id, 0.0)
+
+        def length(unit: Unit) -> tuple[float, float]:
+            own = durations.get(unit.id, 0.0)
+            resource = unit.repo.exclusive(unit)
+            return (chains[resource] if resource is not None else own, own)
+
+        shared.sort(key=length, reverse=True)
+        return [(unit, None) for unit in alone + shared]
+
+    def pick(self, queue: list[tuple[Unit, Attempt | None]], running: list[Attempt],
+             peaks: dict[str, int], budget_kib: int) -> tuple[Unit, Attempt | None] | None:
+        """The first entry of QUEUE that may start beside RUNNING, or None.
+
+        On an empty machine the first entry starts, whatever it is.  Beside
+        others, a unit starts only when no unit in flight runs alone, it may
+        share itself, its peak fits the budget with what the units in
+        flight hold, the larger of their recorded peaks and their latest
+        samples, and no unit in flight holds what it holds exclusively.  A
+        unit running again alone waits for an empty machine."""
+        if not running:
+            return queue[0]
+        if any(attempt.alone for attempt in running):
+            return None
+        held = sum(max(peaks.get(attempt.plan.unit.id, 0), attempt.held_kib)
+                   for attempt in running)
+        taken = {attempt.plan.unit.repo.exclusive(attempt.plan.unit) for attempt in running}
+        for entry in queue:
+            unit, first = entry
+            if first is not None or self.alone_reason(unit, peaks, budget_kib):
+                continue
+            if held + peaks[unit.id] > budget_kib:
+                continue
+            resource = unit.repo.exclusive(unit)
+            if resource is not None and resource in taken:
+                continue
+            return entry
+        return None
+
+    def schedule(self, units: list[Unit], run_id: str, *, full: bool, dry_run: bool,
+                 summary: Summary) -> None:
+        """Run UNITS, up to SUMMARY.jobs at once.  One job runs them in their
+        order, as does a dry run, which starts nothing."""
+        jobs, budget = summary.jobs, summary.budget_kib
+        parallel = jobs > 1 and not dry_run
+        peaks = self.store.peaks()
+        if parallel:
+            queue = self.order(units, peaks, budget)
+        else:
+            queue = [(unit, None) for unit in units]
+        running: list[Attempt] = []
+        places = list(range(jobs))
+        self.next_sample, self.held_kib = 0.0, 0
+        try:
+            while queue or running:
+                while len(running) < jobs and queue:
+                    entry = self.pick(queue, running, peaks, budget)
+                    if entry is None:
+                        break
+                    queue.remove(entry)
+                    unit, first = entry
+                    if first is None:
+                        plan = self.plan(unit, full=full, dry_run=dry_run, summary=summary,
+                                         peaks=peaks if jobs > 1 else None, budget_kib=budget)
+                        if plan is None:
+                            continue
+                    else:
+                        plan = first.plan
+                    alone = parallel and (first is not None or bool(
+                        self.alone_reason(unit, peaks, budget)))
+                    attempt = self.start(plan, run_id, places.pop(0), alone=alone, first=first)
+                    running.append(attempt)
+                    for other in running[:-1]:
+                        other.beside.add(unit.id)
+                        attempt.beside.add(other.plan.unit.id)
+                if not running:
+                    continue
+                for attempt in self.wait(running):
+                    running.remove(attempt)
+                    places.append(attempt.place)
+                    places.sort()
+                    self.conclude(attempt)
+                    if (attempt.beside and attempt.first is None
+                            and attempt.outcome in ("failed", "unsettled")):
+                        # Another unit may have caused it: the unit runs
+                        # again alone before its result counts.
+                        beside = attempt.log_path.with_suffix(".beside.log")
+                        attempt.log_path.replace(beside)
+                        attempt.log_path = beside
+                        shutil.rmtree(attempt.tmp, ignore_errors=True)
+                        self.say("note: %s %s in %.1f s beside %d other units (log %s); "
+                                 "it runs again alone" % (
+                                     attempt.plan.unit.id, attempt.outcome, attempt.duration,
+                                     len(attempt.beside), beside))
+                        queue.append((attempt.plan.unit, attempt))
+                        continue
+                    self.finish(attempt, run_id, full=full, summary=summary, peaks=peaks)
+        except KeyboardInterrupt:
+            self.stop(running)
+            raise
 
     @property
     def logs_root(self) -> Path:
@@ -395,14 +687,18 @@ class Runner:
         while Path("/proc/%d" % pid).exists():
             time.sleep(0.05)
 
-    def one(self, unit: Unit, run_id: str, *, full: bool, dry_run: bool,
-            summary: Summary) -> None:
+    def plan(self, unit: Unit, *, full: bool, dry_run: bool, summary: Summary,
+             peaks: dict[str, int] | None = None, budget_kib: int = 0) -> Plan | None:
+        """Decide UNIT: report a skip, or in a dry run what would run, and
+        return None; otherwise return how it runs.  PEAKS, given when units
+        may run at once, let a dry run say which would run alone."""
         launch = unit.repo.launch(unit, self.python)
-        tmp = self.scratch / "t"
         partial = self.partial(unit)
         record, passed = partial / "records", partial / "passed"
         skipped = partial / "skipped"
-        env = self.environment(launch, tmp, record)
+        # The folder each unit gets when it starts (``start``) sets TMPDIR,
+        # which the key leaves out.
+        env = self.environment(launch, self.scratch / "t", record)
         env[PASSED_ENV] = str(passed)
         env[SKIPPED_ENV] = str(skipped)
         key = launch_key(launch.argv, launch.cwd, env, self.python, self.locations)
@@ -418,11 +714,11 @@ class Runner:
             if decision.previous.ran_nothing:
                 summary.skipped_empty += 1
             self.say("SKIP  %s  %s" % (unit.id, self.unchanged(decision.previous)))
-            return
+            return None
         resumed = 0 if full else self.resumable(partial, unit, key, tool_folders,
                                                 launch.cwd)
-        note = "; resumes after %d passed tests" % resumed if resumed else ""
         if dry_run:
+            note = "; resumes after %d passed tests" % resumed if resumed else ""
             summary.ran += 1
             last = self.store.latest(unit.id)
             if last is not None and last.ran_nothing:
@@ -431,9 +727,26 @@ class Runner:
             elif last is not None and last.all_skipped:
                 summary.last_all_skipped += 1
                 note += "; all its tests skipped at its last run"
+            if peaks is not None:
+                alone = self.alone_reason(unit, peaks, budget_kib)
+                if alone:
+                    note += "; it would run alone: %s" % alone
             self.say("RUN?  %s  %s%s" % (unit.id, decision.reason, note))
-            return
+            return None
+        return Plan(unit, launch, env, key, decision, resumed, list(tool_folders), partial)
 
+    def start(self, plan: Plan, run_id: str, place: int, *, alone: bool,
+              first: Attempt | None = None) -> Attempt:
+        """Start PLAN's unit in PLACE.  A unit that runs again alone after
+        FIRST, its attempt beside other units, starts over."""
+        unit, launch, partial = plan.unit, plan.launch, plan.partial
+        record, passed = partial / "records", partial / "passed"
+        # Each place has a folder of its own, since tests name fixed files
+        # in theirs.
+        tmp = self.scratch / ("t" if place == 0 else "t%d" % place)
+        env = dict(plan.env)
+        env["TMPDIR"] = str(tmp)
+        resumed = plan.resumed if first is None else 0
         if resumed:
             started_ns = json.loads((partial / "meta.json").read_text())["started_ns"]
             env[RESUME_ENV] = str(passed)
@@ -442,7 +755,7 @@ class Runner:
             record.mkdir(parents=True)
             started_ns = time.time_ns()
             (partial / "meta.json").write_text(json.dumps({
-                "unit": unit.id, "key": key, "started_ns": started_ns,
+                "unit": unit.id, "key": plan.key, "started_ns": started_ns,
                 "tmp": str(tmp), "cwd": os.path.abspath(launch.cwd)}))
         shutil.rmtree(tmp, ignore_errors=True)
         tmp.mkdir(parents=True)
@@ -450,43 +763,142 @@ class Runner:
         logs.mkdir(parents=True, exist_ok=True)
         log_path = logs / (unit.id.replace("/", "_").replace(":", "__") + ".log")
         attempt_ns = time.time_ns()
-        returncode, peak_kib = self.execute(launch, env, log_path,
-                                            pid_path=partial / "pid")
-        duration = (time.time_ns() - attempt_ns) / 1e9
+        with open(log_path, "wb") as log:
+            process = subprocess.Popen(
+                launch.argv, cwd=launch.cwd, env=env, stdin=subprocess.DEVNULL,
+                stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+            )
+        (partial / "pid").write_text(str(process.pid))
+        deadline = None if self.timeout is None else time.monotonic() + self.timeout
+        return Attempt(plan, place, tmp, log_path, process, started_ns, attempt_ns,
+                       resumed, deadline, alone, first)
 
+    def wait(self, running: list[Attempt]) -> list[Attempt]:
+        """Wait until one or more of RUNNING end, and return those.  Meanwhile
+        sample what they hold, and end any that passes its deadline."""
+        while True:
+            now = time.monotonic()
+            ended = []
+            for attempt in running:
+                pid, status, usage = os.wait4(attempt.process.pid, os.WNOHANG)
+                if not pid:
+                    if attempt.deadline is not None and now > attempt.deadline \
+                            and not attempt.timed_out:
+                        attempt.timed_out = True
+                        try:
+                            os.killpg(attempt.process.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                    continue
+                attempt.ended_ns = time.time_ns()
+                attempt.status = status
+                attempt.max_rss_kib = usage.ru_maxrss
+                attempt.process.returncode = os.waitstatus_to_exitcode(status)
+                # Anything the unit left running in its session goes with it.
+                try:
+                    os.killpg(attempt.process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                ended.append(attempt)
+            if ended:
+                return ended
+            if now >= self.next_sample:
+                self.sample(running)
+                self.next_sample = now + SAMPLE_SECONDS
+            time.sleep(0.05)
+
+    def sample(self, running: list[Attempt]) -> None:
+        """Measure what each of RUNNING holds: the resident memory of the
+        processes in its session or descended from its first process, and,
+        every few samples, the files in its folder in RAM."""
+        table = _process_table()
+        children: dict[int, list[int]] = {}
+        for pid, (parent, _, _) in table.items():
+            children.setdefault(parent, []).append(pid)
+        together = 0
+        for attempt in running:
+            root = attempt.process.pid
+            members = {pid for pid, (_, session, _) in table.items() if session == root}
+            descendants, seen = [root], set()
+            while descendants:
+                pid = descendants.pop()
+                if pid in seen:
+                    continue
+                seen.add(pid)
+                if pid in table:
+                    members.add(pid)
+                descendants.extend(children.get(pid, ()))
+            resident = sum(table[pid][2] for pid in members) * _PAGE_KIB
+            if attempt.samples % FILES_EVERY == 0:
+                attempt.files_kib = _folder_kib(attempt.tmp)
+            attempt.samples += 1
+            attempt.held_kib = resident + attempt.files_kib
+            attempt.peak_kib = max(attempt.peak_kib, attempt.held_kib)
+            together += attempt.held_kib
+        self.held_kib = max(self.held_kib, together)
+
+    def conclude(self, attempt: Attempt) -> None:
+        """Read what ATTEMPT's ended process did: its inputs, its outcome
+        and its peak."""
+        plan, unit, partial = attempt.plan, attempt.plan.unit, attempt.plan.partial
+        record, passed = partial / "records", partial / "passed"
+        skipped = partial / "skipped"
+        attempt.duration = (attempt.ended_ns - attempt.attempt_ns) / 1e9
+        attempt.peak_kib = max(attempt.peak_kib, attempt.max_rss_kib)
         seen = records.load(record)
-        excluded = (tmp, partial, self.store.path.parent, logs)
+        excluded = (attempt.tmp, partial, self.store.path.parent, attempt.log_path.parent)
         inputs = seen.inputs(excluded)
         # The declared tools the unit started are inputs by their files, as
         # the files their arguments named already are, so they leave nothing
         # unrecorded.  A program from anywhere else does.
-        tools, unrecordable = seen.started_tools(tool_folders)
+        tools, unrecordable = seen.started_tools(plan.tool_folders)
         inputs.files = sorted(set(inputs.files) | set(tools)
-                              | {str(p) for p in launch.launcher_inputs})
+                              | {str(p) for p in plan.launch.launcher_inputs})
         if seen.errors:
             unrecordable.append("a recorder error (%s)" % seen.errors[0])
         if not seen.processes:
             unrecordable.append("no recorded Python process")
-        described = self.store.describe(inputs, unrecordable, self.locations)
-        moved = self.changed_during(inputs, started_ns)
+        moved = self.changed_during(inputs, attempt.started_ns)
 
-        outcome = unit.repo.outcome(returncode)
-        if resumed and outcome == EMPTY:
+        outcome = unit.repo.outcome(os.waitstatus_to_exitcode(attempt.status))
+        if attempt.resumed and outcome == EMPTY:
             outcome = "passed"  # its interrupted attempt passed every test
         if outcome in PASSING and passed_no_test(passed, skipped):
             outcome = ALL_SKIPPED
         note = "" if not moved else "inputs changed while it ran: %s" % moved[0]
         if moved and outcome in PASSING:
             outcome = "unsettled"
+        attempt.inputs, attempt.unrecordable = inputs, unrecordable
+        attempt.outcome, attempt.note = outcome, note
+
+    def finish(self, attempt: Attempt, run_id: str, *, full: bool, summary: Summary,
+               peaks: dict[str, int]) -> None:
+        """Record ATTEMPT's result and peak, and report them."""
+        plan, unit, decision = attempt.plan, attempt.plan.unit, attempt.plan.decision
+        outcome, duration, log_path = attempt.outcome, attempt.duration, attempt.log_path
+        described = self.store.describe(attempt.inputs, attempt.unrecordable, self.locations)
+        if outcome == "unsettled":
             summary.unsettled.append(unit.id)
         self.store.record(Result(unit.id, run_id, outcome, duration, time.time(),
-                                 key, described, note))
-        shutil.rmtree(partial, ignore_errors=True)
+                                 plan.key, described, attempt.note))
+        peak = attempt.peak_kib
+        if attempt.timed_out:
+            # Stopped early, it may not have reached its usual peak.
+            peak = max(peak, peaks.get(unit.id, 0))
+        self.store.record_peak(unit.id, peak, run_id)
+        peaks[unit.id] = peak
+        shutil.rmtree(plan.partial, ignore_errors=True)
+        # Its files in RAM go now rather than when its place is next used.
+        shutil.rmtree(attempt.tmp, ignore_errors=True)
         summary.ran += 1
         summary.ran_seconds += duration
-        detail = "%s in %.1f s, peak %d MiB" % (outcome, duration, peak_kib // 1024)
-        if resumed:
-            detail += ", resumed after %d passed tests" % resumed
+        measured = "peak %d MiB" % (attempt.peak_kib // 1024)
+        detail = "%s in %.1f s, %s" % (outcome, duration, measured)
+        if attempt.resumed:
+            detail += ", resumed after %d passed tests" % attempt.resumed
+        if attempt.alone:
+            summary.alone += 1
+            detail += ", alone"
         if outcome in PASSING:
             if outcome == EMPTY:
                 summary.empty.append(unit.id)
@@ -513,46 +925,42 @@ class Runner:
                            "as %s" % self.unchanged(decision.previous))
         elif outcome == "failed":
             summary.failed.append(unit.id)
-            detail = "FAILED (exit %d) in %.1f s; log %s" % (returncode, duration, log_path)
-            if resumed:
-                detail += "; resumed after %d passed tests" % resumed
+            detail = "FAILED (exit %d) in %.1f s, %s; log %s" % (
+                os.waitstatus_to_exitcode(attempt.status), duration, measured, log_path)
+            if attempt.resumed:
+                detail += "; resumed after %d passed tests" % attempt.resumed
+            if attempt.alone:
+                detail += "; alone"
             if full and decision.skip:
                 summary.missed.append(unit.id)
                 detail += "; MISSED INPUT: the selection would have skipped it"
         else:
-            detail += "; %s" % note
+            detail += "; %s" % attempt.note
+        first = attempt.first
+        if first is not None:
+            summary.beside_seconds += first.duration
+            if outcome in PASSING:
+                summary.passed_alone.append(unit.id)
+            detail += "; beside other units it had %s in %.1f s (log %s)" % (
+                first.outcome, first.duration, first.log_path)
         self.say("RUN   %s  %s -> %s" % (unit.id, decision.reason, detail))
 
-    def execute(self, launch, env: dict[str, str], log_path: Path,
-                pid_path: Path | None = None) -> tuple[int, int]:
-        with open(log_path, "wb") as log:
-            process = subprocess.Popen(
-                launch.argv, cwd=launch.cwd, env=env, stdin=subprocess.DEVNULL,
-                stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
-            )
-            if pid_path is not None:
-                pid_path.write_text(str(process.pid))
-            deadline = None if self.timeout is None else time.monotonic() + self.timeout
+    def stop(self, running: list[Attempt]) -> None:
+        """End every unit in RUNNING.  Each keeps its partial folder, so it
+        can resume after its passed tests at the next run."""
+        for attempt in running:
             try:
-                while True:
-                    pid, status, usage = os.wait4(process.pid, os.WNOHANG)
-                    if pid:
-                        break
-                    if deadline is not None and time.monotonic() > deadline:
-                        os.killpg(process.pid, signal.SIGKILL)
-                    time.sleep(0.05)
-            except KeyboardInterrupt:
-                os.killpg(process.pid, signal.SIGKILL)
-                os.wait4(process.pid, 0)
-                process.returncode = -signal.SIGKILL
-                raise
-            process.returncode = os.waitstatus_to_exitcode(status)
-            # Anything the unit left running in its session goes with it.
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
+                os.killpg(attempt.process.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
-        return process.returncode, usage.ru_maxrss
+        for attempt in running:
+            try:
+                os.wait4(attempt.process.pid, 0)
+            except ChildProcessError:
+                pass
+            attempt.process.returncode = -signal.SIGKILL
+            self.say("STOP  %s  interrupted; its partial record stays for the next run"
+                     % attempt.plan.unit.id)
 
     @staticmethod
     def changed_during(inputs: records.Inputs, started_ns: int) -> list[str]:
@@ -593,10 +1001,22 @@ class Runner:
             counts.append("%d unsettled" % len(summary.unsettled))
         self.say("Ran %d units in %.0f s: %s. Skipped %d unchanged units%s." % (
             summary.ran, summary.ran_seconds, ", ".join(counts), summary.skipped, work))
+        if summary.jobs > 1:
+            # The time above is the units' own, each counted in full.
+            shared = ("Up to %d at once within %.1f GiB, they took %.0f s of wall time; "
+                      "the units running together held at most %.1f GiB, and %d ran alone"
+                      % (summary.jobs, summary.budget_kib / GIB_KIB, summary.wall_seconds,
+                         summary.held_kib / GIB_KIB, summary.alone))
+            if summary.beside_seconds:
+                shared += (", after %.0f s of attempts that failed beside others"
+                           % summary.beside_seconds)
+            self.say(shared + ".")
         for unit in summary.failed:
             self.say("  failed: %s" % unit)
         for unit in summary.all_skipped:
             self.say("  skipped all its tests: %s" % unit)
+        for unit in summary.passed_alone:
+            self.say("  failed beside other units and passed alone: %s" % unit)
         for unit in summary.missed:
             self.say("  MISSED INPUT: %s gave a result its key did not predict" % unit)
 

@@ -32,6 +32,13 @@ A unit thus holds at most one pass for each workspace that existed when the
 unit last passed.  An age limit would instead drop passes that a live
 workspace still relies on, such as main's for units that go weeks without
 changing, or keep a retired workspace's passes for the whole period.
+
+Beside the results, the record keeps each unit's latest memory peak in a
+table of its own (``peaks``): the most its processes and its files in RAM
+held at once, as the runner measured it.  A parallel run reads the peaks to
+choose which units may run together.  The peak describes the unit rather
+than one of its passes, so it stays when a result is dropped, and a checkout
+whose tool predates the table reads and writes the record unchanged.
 """
 
 from __future__ import annotations
@@ -74,6 +81,12 @@ CREATE TABLE IF NOT EXISTS digests (
     path TEXT PRIMARY KEY,
     signature TEXT NOT NULL,
     digest TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS peaks (
+    unit TEXT PRIMARY KEY,
+    peak_kib INTEGER NOT NULL,
+    run_id TEXT NOT NULL,
+    measured REAL NOT NULL
 );
 """
 
@@ -488,3 +501,24 @@ class Store:
         rows = self.db.execute(
             "SELECT unit, outcome FROM results ORDER BY finished").fetchall()
         return {unit: outcome for unit, outcome in rows}
+
+    def latest_durations(self) -> dict[str, float]:
+        """Each recorded unit's latest duration in seconds, read without its
+        inputs."""
+        rows = self.db.execute(
+            "SELECT unit, duration FROM results ORDER BY finished").fetchall()
+        return {unit: duration for unit, duration in rows}
+
+    # -- memory peaks --------------------------------------------------------
+
+    def record_peak(self, unit: str, kib: int, run_id: str) -> None:
+        """Keep KIB as UNIT's peak, measured in run RUN_ID."""
+        with self.db:
+            self.db.execute(
+                "INSERT OR REPLACE INTO peaks (unit, peak_kib, run_id, measured) "
+                "VALUES (?, ?, ?, ?)", (unit, int(kib), run_id, time.time()))
+
+    def peaks(self) -> dict[str, int]:
+        """Each unit's latest measured peak, in KiB."""
+        return {unit: kib for unit, kib in
+                self.db.execute("SELECT unit, peak_kib FROM peaks")}

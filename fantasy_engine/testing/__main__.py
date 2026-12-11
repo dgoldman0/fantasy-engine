@@ -3,6 +3,7 @@
     python -m fantasy_engine.testing run [PATTERN ...]   run what changed
     python -m fantasy_engine.testing run --full          run everything
     python -m fantasy_engine.testing run --dry-run       show what would run
+    python -m fantasy_engine.testing run --jobs 3        run up to 3 units at once
     python -m fantasy_engine.testing list [PATTERN ...]  list the units
     python -m fantasy_engine.testing explain UNIT        what changed since its pass
 
@@ -29,6 +30,19 @@ missing.  It tested nothing, and its record seldom holds what made the tests
 skip, so it never counts as a pass and runs again at each run.  ``run``
 counts and names those units apart, and a dry run, ``list`` and ``explain``
 mark each unit whose tests all skipped at its last run.
+
+``run --jobs N`` runs up to N units at once, while the memory peaks the
+record holds for the running units add up to no more than ``--memory`` GiB
+(3.5 by default, for a run that shares the machine with one other heavy
+run).  The units that run alone come first, one after another: those named
+in ``suites.RUN_ALONE``, any with no recorded peak, and any whose peak alone
+passes the budget.  The rest follow, the longest recorded first.  MegaPad's
+units run one at a time, since its Makefile's test supervisor admits one
+run, and as one chain they start early, beside the other repositories'
+units.  A unit that fails beside others runs again alone before its
+failure counts, and the summary names each that then passes; it also gives
+the run's wall time and the most memory its units held together.  Without
+``--jobs``, units run one at a time in their order.
 """
 
 from __future__ import annotations
@@ -38,7 +52,7 @@ import fnmatch
 import sys
 from pathlib import Path
 
-from .runner import Lock, Runner, decide, launch_key
+from .runner import DEFAULT_MEMORY_GIB, Lock, Runner, decide, launch_key
 from .store import ALL_SKIPPED, EMPTY, Store
 from .suites import FINAL_ONLY, OUTSIDE_RELEASE, Unit, repositories
 
@@ -113,11 +127,20 @@ def main(argv: list[str] | None = None) -> int:
                      help="report what would run, without running it")
     run.add_argument("--timeout", type=float,
                      help="seconds before a unit is stopped (default: none)")
+    run.add_argument("--jobs", type=int, default=1,
+                     help="units that may run at once (default: 1)")
+    run.add_argument("--memory", type=float, default=DEFAULT_MEMORY_GIB, metavar="GIB",
+                     help="GiB that the recorded peaks of the units running at "
+                          "once may add up to (default: %(default)s)")
     listing = commands.add_parser("list", help="list the units")
     _common(listing)
     explain = commands.add_parser("explain", help="show what changed for units")
     _common(explain)
     args = parser.parse_args(argv)
+    if args.command == "run" and args.jobs < 1:
+        parser.error("--jobs needs at least 1")
+    if args.command == "run" and args.memory <= 0:
+        parser.error("--memory needs more than 0 GiB")
 
     store = Store(Path(args.store) if args.store else None)
     try:
@@ -154,7 +177,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         with Lock():
             runner = Runner(store, repos=repos, timeout=args.timeout)
-            summary = runner.run(units, full=args.full, dry_run=args.dry_run)
+            summary = runner.run(units, full=args.full, dry_run=args.dry_run,
+                                 jobs=args.jobs, memory_gib=args.memory)
         return 1 if summary.failed or summary.missed else 0
     finally:
         store.close()

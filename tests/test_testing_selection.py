@@ -532,14 +532,13 @@ RESUMABLE = """
 
 
 def interrupted_after_its_unit(monkeypatch):
-    """The session ends right after the unit's process does."""
-    real = Runner.execute
+    """The session ends right after the unit's process does, before the
+    runner reads what it did."""
 
-    def execute(self, launch, env, log_path, pid_path=None):
-        real(self, launch, env, log_path, pid_path=pid_path)
+    def conclude(self, attempt):
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(Runner, "execute", execute)
+    monkeypatch.setattr(Runner, "conclude", conclude)
 
 
 @pytest.fixture

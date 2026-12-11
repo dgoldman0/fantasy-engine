@@ -110,6 +110,31 @@ FINAL_ONLY: frozenset[str] = frozenset((
     "akashic:local_testing/test_vfs_replace_ext4.py@emulator",
 ))
 
+# Units that run alone when units run in parallel (``run --jobs``): each
+# starts once nothing else runs, and nothing starts beside it.  A journey
+# that spends most of its wall-clock guard could pass the guard while other
+# units share the processor, and a unit on the network device, or whose
+# guest reaches this host's listeners through the user-mode network, could
+# meet another unit's traffic.  A unit that fails beside others runs again
+# alone before its failure counts, and the run names each one that then
+# passes: such a unit belongs here, with what keeps it from sharing.
+RUN_ALONE: dict[str, str] = {
+    "akashic:local_testing/test_desk_library_burrow.py":
+        "its journey has taken up to 80% of its 900 s wall-clock guard",
+    "akashic:local_testing/test_desk_library_burrow_capstone.py":
+        "its journey has taken up to 88% of its 900 s wall-clock guard",
+    "akashic:local_testing/test_library_service_scale_l12.py":
+        "its run has taken from 24% to 66% of its 900 s wall-clock guard",
+    "megapad:tests/test_networking.py": "it opens the network device",
+    "megapad:tests/test_live_net.py": "it opens the network device",
+    "megapad:tests/test_live_net_slirp.py":
+        "its guest reaches this host's listeners through the user-mode network",
+    "megapad:tests/test_network_slirp.py":
+        "its guest reaches this host's listeners through the user-mode network",
+    "megapad:tests/test_kdos_tls12_slirp.py":
+        "its guest reaches this host's listeners through the user-mode network",
+}
+
 
 @dataclass(frozen=True)
 class Unit:
@@ -129,6 +154,12 @@ class Unit:
         if self.id in FINAL_ONLY:
             return "final"
         return "release"
+
+    @property
+    def alone(self) -> str | None:
+        """Why the unit runs alone when units run in parallel, or None when
+        it may share the machine (see RUN_ALONE)."""
+        return RUN_ALONE.get(self.id)
 
 
 @dataclass
@@ -197,6 +228,13 @@ class Repo:
 
     def outcome(self, returncode: int) -> str:
         return "passed" if returncode == 0 else "failed"
+
+    def exclusive(self, unit: Unit) -> str | None:
+        """What UNIT holds for its whole run that no other unit may hold at
+        the same time, such as a lock its launcher takes.  Units naming the
+        same never run at once in a parallel run, though each may run beside
+        other units.  None for a unit that holds nothing of the kind."""
+        return None
 
     def tracked(self, *patterns: str) -> list[str]:
         listed = subprocess.run(
@@ -352,10 +390,19 @@ class MegaPadRepo(Repo):
     LM1 through LM1_ROOT, which names the workspace's LM1 for them alone, so
     no other unit's launch depends on where LM1 lies; and the library is
     built before any unit is decided, as for LM1's own units.
+
+    The Makefile runs pytest under its test supervisor, which takes a lock
+    beside its state file, /tmp/megapad_test_pid.txt, and refuses to start
+    while another run holds it.  The path is the same for every checkout
+    unless MP64_RUNTIME_NAMESPACE names another, and that variable is the
+    caller's to set: it reaches the launch key and moves the headless
+    server's port.  MegaPad's units therefore hold the supervisor
+    exclusively, and run one at a time beside the other repositories' units.
     """
 
     name = "megapad"
     LM1_TESTS = "test_lm1"
+    SUPERVISOR = "MegaPad's test supervisor"
 
     def __init__(self, root: Path, lm1: "LM1Repo | None" = None):
         super().__init__(root)
@@ -400,6 +447,9 @@ class MegaPadRepo(Repo):
 
     def attaches_lm1(self, unit: Unit) -> bool:
         return os.path.basename(unit.name).startswith(self.LM1_TESTS)
+
+    def exclusive(self, unit: Unit) -> str | None:
+        return self.SUPERVISOR
 
     def launch(self, unit: Unit, python: str) -> Launch:
         launch = Launch(
