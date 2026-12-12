@@ -1306,7 +1306,11 @@ work on LM1 needs Part 9's link software and the language's LM1 backend.
 
 Contents:
 
-- the shipped libraries' sources, bound read-only from the system volume;
+- every library Part 1d marks as shipping, as sources and token forms,
+  bound read-only from the system volume, whether or not the Workshop's own
+  applets load it (decided 2026-12-12). Learning the machine is the
+  Workshop's purpose, so it holds the whole set, while every other
+  configuration keeps only the modules its image loads;
 - a writable area on the user volume for the learner's own modules;
 - Pad and Explorer;
 - a console applet for Forth and Uroko, which doesn't exist yet. It loads
