@@ -1212,12 +1212,24 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   the rules themselves move into the Practice, which sets what may act.
   Finally, Desk caps installed applets at 32 with a fixed constant, which
   gives way to a count sized from need.
-- **5f. Practice scripts** (Direction decided 2026-12-12, decision 43). A
-  Practice can add scripts that act for its activity. Each script runs as a
-  component of its own or in the sandbox, acts only through operations
-  applets publish, and holds only what the Practice's policy grants it. A
-  design round settles the mechanism after the bindings' scope slice (5b's
-  B5) lands, since scripts call operations within the same scopes.
+- **5f. Practice scripts** (Decided 2026-12-12, decision 43). A Practice
+  can add scripts that act for its activity, and holds only the authority
+  it grants them. A script is a step function: given what started it, its
+  own state and its last call's result, it names the next operation or
+  says it is done, and a runner that Desk hosts as a resident makes every
+  call as the Agent's gateway makes a tool call, within the Practice's
+  scopes. The Practice's policy declares each script, its triggers and the
+  rows that name it. Owners publish change feeds that start scripts, such
+  as a capture entering a Library collection. The person approves each
+  script once, through the broker that approves Daybook's automations, and
+  any change to its code, triggers, rows or budgets asks again. Desk shows
+  scripts with a screen, notices and a way to stop each. The first scripts
+  are native Forth, and each passes Uroko's checker with every word's stack
+  effect worked out from its code; they move to Uroko when its first
+  version lands, and scripts a person writes run in the sandbox once Uroko
+  compiles to the sandbox's format. By estimate 70 to 110 agent hours in
+  seven slices, after Part 6's groundwork; no configuration's journey
+  needs a script.
 
 Done when each configuration's applets open from its Practice, no applet is
 queued by autoexec text, and Desk's code names no applet.
