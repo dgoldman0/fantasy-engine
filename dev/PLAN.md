@@ -1167,8 +1167,16 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   places keep their grants by need. Desk lends every component a view of
   the bindings, and an entry lens opens on the binding its manifest row
   names. The app catalog no longer has an autostart flag, since the
-  Practice's entry lenses decide what opens. Realization (B4), scope (B5),
-  the first owners (B6) and the closing checks (B7) remain.
+  Practice's entry lenses decide what opens. B4 and B5 done on 2026-12-12
+  (Akashic 661a4a036, fantasy-engine d6ff8c5): when a Practice is enrolled,
+  the owner of each bound resource creates it, Daybook's calendar document
+  and sample day first, never over a document that exists; a configuration
+  seeds folders with starting files; and the Practice's policy narrows each
+  operation to what it binds, so the Agent sees reduced tools and every
+  call's operands are checked against the scope. A lens receives its row's
+  binding however it opens, from the launcher too, and offered lenses may
+  name one. The first owners beyond Daybook (B6) and the closing checks (B7)
+  remain.
 - **5c. Proper enrollment.** Release images enroll their Practice properly
   instead of the blank development Practice. This needs a design that
   follows `docs/runtime/practice.md` and `DESK_ECOSYSTEM_CONTRACT.md`.
