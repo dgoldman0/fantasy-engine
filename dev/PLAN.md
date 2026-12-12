@@ -413,6 +413,17 @@ All were taken on 2026-10-27, except decisions 35 and 36, taken on
     all three. MegaPad's `docs/rich-terminal/TERMINAL-LOOKS.md` holds the
     two designs, their mockups, and what each needs from the terminal's
     contract and from Desk's layout.
+43. A Practice changes what applets do in its activity through its policy,
+    never by changing an applet (decided 2026-12-12). Where the Desk
+    ecosystem contract states a default, such as the Agent's durable text
+    first entering Library, a Practice may choose otherwise by granting a
+    reviewed operation an applet publishes. A Practice may also add scripts.
+    Each runs as a component of its own or in the sandbox, acts only through
+    operations that applets publish, and holds only what the Practice's
+    policy grants it, so the Practice never owns the workflow. An applet
+    changes only to publish an operation such a choice or script needs, as a
+    general operation that any Practice may grant or withhold. The contract's
+    section 5.1 holds the rule; item 5f designs the scripts.
 
 ## 3. Open decisions
 
@@ -1178,6 +1189,12 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   the rules themselves move into the Practice, which sets what may act.
   Finally, Desk caps installed applets at 32 with a fixed constant, which
   gives way to a count sized from need.
+- **5f. Practice scripts** (Direction decided 2026-12-12, decision 43). A
+  Practice can add scripts that act for its activity. Each script runs as a
+  component of its own or in the sandbox, acts only through operations
+  applets publish, and holds only what the Practice's policy grants it. A
+  design round settles the mechanism after the bindings' scope slice (5b's
+  B5) lands, since scripts call operations within the same scopes.
 
 Done when each configuration's applets open from its Practice, no applet is
 queued by autoexec text, and Desk's code names no applet.
@@ -1238,6 +1255,28 @@ For each configuration:
    and that configuration's applets. The canonical Desktop journey stays the
    regression gate.
 4. Document it (Part 10).
+
+The first step's design was decided on 2026-12-12 for the first four
+configurations. Everyday ships beside the Desktop configuration, which
+stays the regression gate's. The Agent's new text becomes Library documents
+in Everyday, Study and Publishing. In the Workshop it may also create a new
+module file through a reviewed Pad operation that never overwrites a file,
+a choice the Workshop's policy makes under decision 43. Study's concept map
+is a task applet of its own. Library imports a PDF's text, with its page
+labels, for Study's corpus. Publishing's website is a static site that a
+Streams connector writes when the person publishes, served over a listener
+Desk hosts and reachable only from the person's own computer. Study's
+sample subject is astronomy, from freely licensed and public-domain
+material whose licences are confirmed at the source before it is committed.
+The configurations need nothing outside the machine beyond the person's own
+AI provider key, their own Bluesky account and public feeds. Part 6's own
+work comes to fifteen slices, by estimate 107 to 181 agent hours and
+fourteen closing runs. It follows 5b's last slices, starting with shared
+groundwork: Library in the image tool, reading a named file's text, Daybook's
+reminder operation for the Agent, and Library documents created into a
+collection. When Library starts to answer requests to open a resource, Desk
+routes each such request by the resource it names, since today it resolves
+a request by its name alone and refuses when two applets answer it.
 
 Done when each of the first four runs from the command and passes its
 journey. Investigation follows the same steps after the alpha.
