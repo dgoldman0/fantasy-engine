@@ -134,7 +134,7 @@ All were taken on 2026-10-27, except decisions 35 and 36, taken on
     where typed values are tagged words, allocation and collection happen in
     hardware, and capability mode keeps jobs apart (Part 9c). Desk's
     growing, linked data follows as managed data (decision 28, Part 9d). The
-    Lisp console is a learning tool in the Workshop (Part 7). LM1's own
+    Workshop teaches both engines through the language (decision 44). LM1's own
     software for this work, its runtime and the engines that run on its
     hardware, is written in Lisp, as KDOS is written in Forth, and programs
     that span both chips are written in the language (decision 32).
@@ -424,6 +424,15 @@ All were taken on 2026-10-27, except decisions 35 and 36, taken on
     changes only to publish an operation such a choice or script needs, as a
     general operation that any Practice may grant or withhold. The contract's
     section 5.1 holds the rule; item 5f designs the scripts.
+44. The first release leaves the Lisp console out, and the Workshop is built
+    around the language instead (decided 2026-12-12). A learner types Forth
+    or Uroko at the Workshop's console, loads modules from the workspace,
+    and watches Uroko's tasks run on MegaPad or on LM1 wherever the compiler
+    places them, so one language shows both engines at work. Uroko's
+    plain-data side is Akashic's Forth, and its compiler runs on the machine
+    (decision 32), so the console needs no second language. LM1's own
+    software stays written in Lisp. The Lisp console (Part 9e) waits for a
+    later release.
 
 ## 3. Open decisions
 
@@ -1214,7 +1223,7 @@ Each configuration is a Practice built around a task or subject
 scheduled actions and sandboxed tools may do there, and opens what the work
 calls for. LM1 is part of the machine in all of them. It runs their
 sandboxed tools, holds managed data where their work builds it up, and runs
-Lisp where the work calls for it.
+the language's tasks that the compiler places there.
 
 The set (decision 26). The names are working names, and the set can change.
 
@@ -1225,12 +1234,13 @@ The set (decision 26). The names are working names, and the set can change.
   documents, calendar and feeds. The Agent may read, draft and set
   reminders; anything it would post or send waits for the user's approval.
 - **Workshop** (the System Practice, Part 7). Learning the machine by
-  building with it, in Forth on MegaPad and Lisp on LM1 side by side. It
-  holds the shipped library sources read-only, a writable workspace, a
-  console for each language, the reference docs, and the sandbox for trying
-  modules safely. Among its examples, a sliding-tile puzzle solver shows
-  both engines at work in one program (Part 9f). The Agent explains code and
-  helps write modules.
+  building with it, in Forth and in Uroko, the language built on it, whose
+  tasks run on MegaPad or LM1 wherever the compiler places them
+  (decision 44). It holds the shipped library sources read-only, a writable
+  workspace, a console for Forth and Uroko, the reference docs, and the
+  sandbox for trying modules safely. Among its examples, a sliding-tile
+  puzzle solver shows both engines at work in one program (Part 9f). The
+  Agent explains code and helps write modules.
 - **Study.** A Practice around one subject: a corpus of documents and PDFs,
   feeds that follow the subject, notes and tables, and a growing map of the
   subject's concepts. The map is new work, kept on LM1 as managed data, and
@@ -1291,28 +1301,30 @@ journey. Investigation follows the same steps after the alpha.
 
 ### Part 7. The System Practice
 
-Needs Parts 1d, 2 and 5, and Part 9e for its Lisp half.
+Needs Parts 1d, 2 and 5, and the language's first version (decision 32); its
+work on LM1 needs Part 9's link software and the language's LM1 backend.
 
 Contents:
 
 - the shipped libraries' sources, bound read-only from the system volume;
 - a writable area on the user volume for the learner's own modules;
 - Pad and Explorer;
-- a Forth console applet, which doesn't exist yet. It loads modules from the
-  user area and shows what they do;
+- a console applet for Forth and Uroko, which doesn't exist yet. It loads
+  modules from the user area and shows what they do, and Uroko's tasks
+  show which engine ran them, so both of Leviathan's engines can be learned
+  through one language (decision 44);
 - the building of token files on the machine, so that a learner's module
   loads from its compiled form as the shipped libraries do (Decided,
   2026-11-11; Part 2);
-- the Lisp console on LM1 (Part 9e), so both of Leviathan's engines can be
-  learned side by side;
 - the library reference, readable from inside the system.
 
 Its authority covers reading the library sources, writing only in the user
 area, and loading modules from there.
 
 Done when a learner can open a shipped library's source, write a module that
-uses it, load it and watch it run, do the same in Lisp on LM1, and nothing
-inside the system can change the installed libraries.
+uses it, load it and watch it run, write a Uroko module whose task the
+compiler places on LM1 and watch that run too, and nothing inside the system
+can change the installed libraries.
 
 ### Part 8. The LM1 chiplet
 
@@ -1484,8 +1496,8 @@ language as decision 32 has it.
 LM1 first shows what it does for Desk (decision 27): the sandbox's jobs run
 on it, its collector manages the data Desk wants collected, and its searches
 have MegaPad's tile engines score their candidates (decision 38). LM1's own
-software is written in Lisp, programs that span both chips are written in
-the language (decision 32), and the Lisp console is a learning tool.
+software is written in Lisp, and programs that span both chips are written
+in the language (decision 32), which the Workshop teaches (decision 44).
 
 - **9a.** MegaPad gets a system module for the chiplet, following
   `networking.f` and `rich-terminal.f`. MegaPad owns it, and system
@@ -1564,10 +1576,7 @@ the language (decision 32), and the Lisp console is a learning tool.
   the records and their write order, and MegaPad's engine adopting the heap
   whenever the records show it sound. A restarted LM1 taking the heap back
   is not built. The library in 9b and the concept map are still to come.
-- **9e. The Lisp console.** An applet talks to the chiplet's REPL, which
-  `spec/06` places in the chiplet's own runtime along with the compiler. The
-  Workshop includes it for learning (Part 7), and any Practice can. Pad holds
-  programs, and examples come with it.
+- **9e. The Lisp console** waits for a later release (decision 44).
 - **9f. Score-guided search** (Decided 2026-11-20). Akashic gets a library,
   written in the language, through which a program explores a tree of
   options while a scorer rates each candidate: ranking, beam search and
@@ -1587,8 +1596,8 @@ Done when, through Desk's normal path:
   result;
 - managed data keeps the objects Forth holds through collections, and
   closing an applet releases every handle it held;
-- in the Workshop, a journey evaluates Lisp expressions and runs a program
-  written in Pad on LM1;
+- in the Workshop, a journey types Uroko at the console and runs a module
+  written in Pad whose task the compiler places on LM1;
 - an applet's search runs on LM1 with its candidates scored on MegaPad's
   tile engines, and the same program placed entirely on MegaPad returns the
   same result.
@@ -1608,8 +1617,8 @@ The planned set:
   applet can reach, and the sandbox for code the user doesn't trust
   (decision 40);
 - Practices, and what each sample configuration's Practice does;
-- programming the machine: Forth, KDOS and the libraries;
-- the LM1 chiplet: the sandbox on LM1, managed data, and Lisp;
+- programming the machine: Forth, Uroko, KDOS and the libraries;
+- the LM1 chiplet: the sandbox on LM1 and managed data;
 - what sets the machine apart: the traits unique to its design and what
   each makes possible, such as devices that work directly on memory inside
   checked ranges and cores that read memory uncached, which together let a
@@ -1682,7 +1691,8 @@ or before a chip is made, a lawyer reviews the licensing.
   part of it that score-guided search needs (9f), and its LM1 backend
   follows LM1's runtime and compiler (Parts 8d and 8f). Study's concept map
   is written in it (decision 32).
-- Part 6 needs Parts 4 and 5. Part 7 needs Parts 1d, 2 and 5. Part 9 needs
+- Part 6 needs Parts 4 and 5. Part 7 needs Parts 1d, 2 and 5 and the
+  language's first version. Part 9 needs
   Part 5 and Parts 3d, 8c and 8d, and 9f also needs Parts 3a and 3f and the
   language.
 - Within Part 9, the sandbox (9c) comes first, since it needs only jobs
