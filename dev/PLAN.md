@@ -1184,8 +1184,14 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   operation to what it binds, so the Agent sees reduced tools and every
   call's operands are checked against the scope. A lens receives its row's
   binding however it opens, from the launcher too, and offered lenses may
-  name one. The first owners beyond Daybook (B6) and the closing checks (B7)
-  remain.
+  name one. B6 and B7 done on 2026-12-12 (Akashic 9ee9a0a94), which
+  completes 5b: Library and Streams realize what a Practice binds, a feed's
+  binding carries its URL, Library keeps a resident so its owner is present
+  while its lens is closed, Streams' queries take a list of sources and its
+  event references name their source, and Library is an applet a
+  configuration can compose, with a journey of its own. The image build
+  also frees each boot it runs in its own process, which had kept 400 to
+  500 MiB of the host's memory.
 - **5c. Proper enrollment.** Release images enroll their Practice properly
   instead of the blank development Practice. This needs a design that
   follows `docs/runtime/practice.md` and `DESK_ECOSYSTEM_CONTRACT.md`.
