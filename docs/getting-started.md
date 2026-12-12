@@ -56,7 +56,8 @@ A machine keeps its documents between runs. Its user volume holds your
 documents, your Practice and its records, and the command builds that volume
 once and never replaces it. The other volumes hold the system, and `run`
 builds them again when what they were built from changes: the commits this
-repository records, the configuration file, or the documents it names.
+repository records, the configuration file, or the files its volumes start
+with.
 `fantasy-engine build desktop` builds without starting the machine.
 
 Each configuration keeps its machine in one folder,
@@ -92,9 +93,11 @@ The file is in TOML, the format Desk's own settings use. Its tables say:
   or `scripted`, which answers without a network.
 - `[machine]`: the machine's memory, `memory-mib`, and its full cores,
   `cores`, one to four.
-- `[volumes.user]`: the user volume's size, `size-mib`, and a `documents`
-  folder whose files the volume starts with. The folder is copied when the
-  volume is made, and never again. A plain path is relative to the
+- `[volumes.user]`: the user volume's size, `size-mib`. Each
+  `[[volumes.user.folder]]` table names a folder of the volume, `path`, and a
+  folder of your computer, `from`, whose files it starts with, as the
+  Desktop's documents start with Akashic's samples. The files are copied
+  when the volume is made, and never again. A plain path is relative to the
   configuration file.
 - `[viewer]`: the terminal's size, `cols` and `rows`, and the viewer's
   `font-size`.

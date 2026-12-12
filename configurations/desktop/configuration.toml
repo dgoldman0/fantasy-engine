@@ -362,10 +362,14 @@ memory-mib = 384
 cores = 1
 
 [volumes.user]
-# The user's own volume.  Its documents start as the samples Akashic keeps,
-# copied when the volume is made, and never again.
+# The user's own volume.
 size-mib = 64
-documents = "akashic:assets/samples/desktop"
+
+# Its documents start as the samples Akashic keeps, copied when the volume
+# is made, and never again.
+[[volumes.user.folder]]
+path = "/documents"
+from = "akashic:assets/samples/desktop"
 
 [volumes.system]
 # Module source beside the token forms, which the Workshop will need.

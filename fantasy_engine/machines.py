@@ -301,8 +301,8 @@ def stale(machine: Machine, source: Trees) -> str | None:
     configuration = recorded.get("configuration") or {}
     if configuration.get("sha256") != now["sha256"]:
         return "its configuration changed"
-    if configuration.get("documents_sha256") != now["documents_sha256"]:
-        return "its documents changed"
+    if configuration.get("folders_sha256") != now["folders_sha256"]:
+        return "the files its volumes start with changed"
     return None
 
 
@@ -470,7 +470,7 @@ def run(machine: Machine, source: Trees, *, data_dir: Path | str | None = None,
 def new(name: str, original: Machine, source: Trees,
         data_dir: Path | str | None = None) -> Machine:
     """Copy ORIGINAL's configuration file under NAME for the user to edit,
-    with its documents folder when that folder sits beside it.  The copy
+    with each folder its volumes start with that sits beside it.  The copy
     gets a user volume of its own at its first build."""
 
     if not _NAME.match(name):
@@ -483,11 +483,18 @@ def new(name: str, original: Machine, source: Trees,
     target = folder / CONFIGURATION_FILE
     shutil.copyfile(original.configuration, target)
     target.chmod(0o600)
-    documents = said.get("documents")
-    if documents and Path(documents).is_relative_to(original.configuration.parent):
-        relative = Path(documents).relative_to(original.configuration.parent)
-        copied = folder / relative
-        shutil.copytree(documents, copied)
+    sources = {
+        Path(seed["from"])
+        for seeds in said.get("folders", {}).values()
+        for seed in seeds
+    }
+    for source in sorted(sources):
+        if not source.is_relative_to(original.configuration.parent):
+            continue
+        copied = folder / source.relative_to(original.configuration.parent)
+        if copied.exists():
+            continue
+        shutil.copytree(source, copied)
         for path in (copied, *copied.rglob("*")):
             path.chmod(0o700 if path.is_dir() else 0o600)
     return Machine(name, target, folder, own=True)

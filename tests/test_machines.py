@@ -27,7 +27,7 @@ MANIFEST = {
     "viewer": {"cols": 160, "rows": 48, "font_size": 16},
     "network": {"enabled": False, "local_access": False},
     "built_from": {"components": {"akashic": "a" * 40},
-                   "configuration": {"sha256": "c", "documents_sha256": "d"}},
+                   "configuration": {"sha256": "c", "folders_sha256": "d"}},
 }
 
 
@@ -101,7 +101,7 @@ def test_a_build_is_stale_when_what_it_was_built_from_changed(tmp_path, monkeypa
     folder = _own(tmp_path, "mine")
     machine = machines.find("mine", tmp_path)
     trees = _trees(tmp_path)
-    said = {"sha256": "c", "documents_sha256": "d"}
+    said = {"sha256": "c", "folders_sha256": "d"}
     monkeypatch.setattr(machines, "check", lambda machine, source: dict(said))
     assert machines.stale(machine, trees) == "it has not been built"
     (folder / machines.MANIFEST_NAME).write_text(json.dumps(MANIFEST))
@@ -112,20 +112,31 @@ def test_a_build_is_stale_when_what_it_was_built_from_changed(tmp_path, monkeypa
     assert machines.stale(machine, _trees(tmp_path, akashic="b" * 40)) == "a component changed"
     said["sha256"] = "changed"
     assert machines.stale(machine, trees) == "its configuration changed"
-    said.update(sha256="c", documents_sha256="changed")
-    assert machines.stale(machine, trees) == "its documents changed"
+    said.update(sha256="c", folders_sha256="changed")
+    assert machines.stale(machine, trees) == "the files its volumes start with changed"
 
 
-def test_new_copies_the_file_and_the_documents_beside_it(tmp_path, monkeypatch):
+def test_new_copies_the_file_and_the_folders_beside_it(tmp_path, monkeypatch):
     folder = _own(tmp_path, "mine", "[configuration]\ntitle = \"Mine\"\n")
     (folder / "papers").mkdir()
     (folder / "papers" / "note.txt").write_text("a note\n")
+    (folder / "lessons" / "one").mkdir(parents=True)
+    (folder / "lessons" / "one" / "intro.f").write_text("\\ intro\n")
     original = machines.find("mine", tmp_path)
-    monkeypatch.setattr(machines, "check",
-                        lambda machine, source: {"documents": str(folder / "papers")})
+    # Folders a configuration's volumes start with: two beside it, one of
+    # them listed twice, and one elsewhere, which stays where it is.
+    elsewhere = tmp_path / "elsewhere"
+    monkeypatch.setattr(machines, "check", lambda machine, source: {"folders": {
+        "user": [{"path": "/documents", "from": str(folder / "papers")},
+                 {"path": "/study", "from": str(folder / "papers")}],
+        "system": [{"path": "/lessons", "from": str(folder / "lessons")},
+                   {"path": "/far", "from": str(elsewhere)}],
+    }})
     copy = machines.new("copy", original, _trees(tmp_path), tmp_path)
     assert copy.own and copy.configuration.read_text() == original.configuration.read_text()
     assert (copy.folder / "papers" / "note.txt").read_text() == "a note\n"
+    assert (copy.folder / "lessons" / "one" / "intro.f").read_text() == "\\ intro\n"
+    assert not (copy.folder / "elsewhere").exists()
     for path in (copy.folder, copy.folder / "papers"):
         assert stat.S_IMODE(path.stat().st_mode) == 0o700
     for path in (copy.configuration, copy.folder / "papers" / "note.txt"):
