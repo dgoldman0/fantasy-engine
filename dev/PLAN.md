@@ -1053,7 +1053,13 @@ microcore stacks.
   registers, flags and memory on the RTL microcore, alone and in a cluster,
   and on the emulator's. The stacks come with the kernel contract of 3g, as
   MegaPad's `docs/multicore-simulator-plan.md` decision 6 has it, since
-  their size follows the kernels' spill area.
+  their size follows the kernels' spill area. The work found five places
+  where the RTL and the emulator disagreed (that plan's findings 20 to 24).
+  Four were settled on 2026-12-12 (MegaPad 778937a3), each by a rule now
+  written in the ISA reference: how the integer operations set flags,
+  SKIP passing a whole prefixed instruction, a fetch fault inside an
+  instruction restarting it, and SHA.DIN and SHA.DOUT on the RTL. The
+  fifth, a microcore's interrupt table base, comes with 3g.
 - **3f. The tile engine's accumulator** (Decided 2026-11-20). The simulator
   implements the full-width TACC family with the emulator's results, and
   `TACC.STORE`'s route into a chiplet's window, since borrowed tile work
@@ -1139,10 +1145,19 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   description's `[[practice.entry]]` and `[[practice.offer]]` rows name
   components, enrollment writes them as the manifest's lenses, Desk opens
   the entry lenses after the residents and offers the rest on its launcher,
-  and the image's boot opens nothing itself. What each lens opens with
-  arrives with 5b's bindings.
+  and the image's boot opens nothing itself. What an entry lens opens with
+  comes from 5b's bindings.
 - **5b. Bindings** for each configuration's resources: documents, sample
-  files and library roots.
+  files and library roots. Decided on 2026-12-10 as seven slices, B1 to
+  B7. B1 to B3 done on 2026-12-12 (Akashic c8e63a18d, fantasy-engine
+  8e49358): a Practice's description binds places, enrollment writes them
+  as the Practice's binding record, and the Practice's list of readers and
+  writers decides who reaches each bound place, while the boot's own
+  places keep their grants by need. Desk lends every component a view of
+  the bindings, and an entry lens opens on the binding its manifest row
+  names. The app catalog no longer has an autostart flag, since the
+  Practice's entry lenses decide what opens. Realization (B4), scope (B5),
+  the first owners (B6) and the closing checks (B7) remain.
 - **5c. Proper enrollment.** Release images enroll their Practice properly
   instead of the blank development Practice. This needs a design that
   follows `docs/runtime/practice.md` and `DESK_ECOSYSTEM_CONTRACT.md`.
