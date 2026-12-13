@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import tomllib
 
 import pytest
 
@@ -41,6 +42,30 @@ def test_a_shipped_configuration_reads(path):
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["title"]
+
+
+def test_everyday_ships():
+    assert SHIPPED / "everyday" / "configuration.toml" in CONFIGURATIONS
+
+
+def test_everydays_agent_may_do_nothing_that_leaves_the_machine():
+    """Everyday grants the Agent no operation that posts, refreshes, sends,
+    publishes, configures, enables or deletes, and no effect beyond the
+    machine, so anything that would leave it waits for the person; and each
+    operation it grants on what the Practice binds is narrowed to it."""
+
+    text = (SHIPPED / "everyday" / "configuration.toml").read_text(encoding="utf-8")
+    practice = tomllib.loads(text)["practice"]
+    operations = practice["operation"]
+    refused = ("post", "refresh", "send", "publish", "outbox", "configure", "enable",
+               "delete", "burrow")
+    for row in operations:
+        assert not any(word in row["operation"] for word in refused), row["operation"]
+        assert set(row["effects"]) <= {"observe", "navigate", "mutate", "persist"}, row
+    bindings = {binding["name"] for binding in practice["binding"]}
+    assert bindings == {"documents", "calendar", "news", "science", "drafts"}
+    feeds = [binding for binding in practice["binding"] if "feed" in binding.get("roles", [])]
+    assert [binding["url"].startswith("https://") for binding in feeds] == [True, True]
 
 
 def test_a_configuration_lists_once_its_file_is_there(tmp_path):

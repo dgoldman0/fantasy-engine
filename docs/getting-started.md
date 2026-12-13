@@ -44,7 +44,18 @@ your own, and whether it has been built:
 
 ```
 desktop  (shipped, not built)
+everyday  (shipped, not built)
 ```
+
+Everyday is the configuration for daily computing. Desk opens Pad, File
+Explorer, Daybook, Streams and the Agent, and offers Grid and Library. Its
+Practice binds your documents, a calendar made from the sample day, two
+news feeds and a Library collection of drafts. The Agent may read your
+documents and PDFs by name, the agenda, the feeds and its drafts, and with
+the Practice assist preset it may set a reminder or write a draft, each
+after you approve it. Nothing it may do leaves the machine. The feeds are a
+public broadcaster's world news and a science agency's news; Streams
+fetches them only when you refresh them.
 
 `run desktop` builds the Desktop and starts it. The first time, the command
 fetches the machine's three parts at the commits this repository records and

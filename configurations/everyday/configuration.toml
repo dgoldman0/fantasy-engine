@@ -1,0 +1,483 @@
+# Everyday: daily computing, the internet included.  Desk opens Pad, File
+# Explorer, Daybook, Streams and the Agent in tiles, and offers Grid and
+# Library on its launcher.  The Practice binds the person's documents, a
+# calendar, two news feeds and a collection of drafts, and the Agent may
+# read, draft and set reminders there.  Akashic's image tool reads this
+# file (python3 -m toolchain.image); docs/image/configuration.md in Akashic
+# says what each table means.
+
+[configuration]
+format = 1
+title = "Everyday"
+description = "Writing, files, plans and reminders, tables and news feeds, with an Agent on your own AI provider."
+
+[practice]
+# The component the Practice names as its agent principal: Desk lends
+# its authority service to it alone.
+agent = "org.akashic.agent"
+
+# The lenses Desk opens in tiles when the Practice starts, in order, by
+# their applets' components.  Desk offers each on its launcher too.
+[[practice.entry]]
+component = "org.akashic.pad"
+
+[[practice.entry]]
+component = "org.akashic.fexplorer"
+
+[[practice.entry]]
+component = "org.akashic.daybook"
+
+[[practice.entry]]
+component = "org.akashic.streams"
+
+[[practice.entry]]
+component = "org.akashic.agent"
+
+# The lenses Desk offers on its launcher without opening them.  Library
+# opens on the drafts collection, however it is opened.
+[[practice.offer]]
+component = "org.akashic.grid"
+
+[[practice.offer]]
+component = "org.akashic.library.applet"
+binding = "drafts"
+
+# The residents Desk runs before any lens, in order, with the shell roles
+# each may take.  The Agent's comes first, so Desk ticks its runtime and
+# dispatcher before Daybook's reminders.  Library's holds Library's store
+# and answers Library's operations while no Library lens is open, so the
+# Agent's reads and drafts need none.
+[[practice.resident]]
+component = "org.akashic.agent"
+roles = ["notice", "status", "prompt", "focus"]
+
+[[practice.resident]]
+component = "org.akashic.daybook"
+roles = ["notice"]
+
+[[practice.resident]]
+component = "org.akashic.library.applet"
+roles = []
+
+# The Agent's presets, each under the Agent's selector for it.  Every one
+# keeps twelve history items in 4096 bytes and ten minutes, and sets no
+# memory or token budget of its own ("any"): nothing meters memory yet,
+# and a turn's output may take what the provider allows.  Every number is
+# written out; a time, memory or token budget is a positive number or
+# "any", never 0.
+[[practice.preset]]
+selector = "chat-only"
+id = "desk.chat-only"
+label = "Chat only"
+flags = ["chat-history"]
+effects = []
+disposition = "read-only"
+history-items = 12
+history-bytes = 4096
+time-ms = 600000
+memory = "any"
+tokens = "any"
+tools = 0
+disclosure = 8192
+
+[[practice.preset]]
+selector = "practice-read"
+id = "desk.practice-read"
+label = "Practice read only"
+flags = ["chat-history", "context-observe"]
+effects = ["observe"]
+disposition = "read-only"
+history-items = 12
+history-bytes = 4096
+time-ms = 600000
+memory = "any"
+tokens = "any"
+tools = 4
+disclosure = 32768
+
+[[practice.preset]]
+selector = "practice-assist"
+id = "desk.practice-assist"
+label = "Practice assist"
+flags = ["chat-history", "context-observe", "review-changes"]
+effects = ["observe", "navigate", "mutate", "persist"]
+disposition = "commit"
+history-items = 12
+history-bytes = 4096
+time-ms = 600000
+memory = "any"
+tokens = "any"
+tools = 8
+disclosure = 49152
+
+# The operations the presets reach.  One that only observes the Agent
+# makes on its own; one that navigates, mutates or persists is a change a
+# person reviews before it commits.  A result bound is a number of bytes,
+# "locator" for the longest locator a schema admits, or "any" for none of
+# the operation's own.  Every operation states its reach: scope = "any"
+# reaches whatever its owner allows, and terms in [[practice.operation.scope]]
+# tables after its row narrow it to what the Practice binds.  Nothing the
+# Agent may call leaves the machine: Streams' configuration, refresh and
+# posting stay with the person.
+
+# What the presets that do work observe: the agenda and the calendar's
+# source, the open document, the selected file, the sheet.
+[[practice.operation]]
+component = "org.akashic.daybook"
+operation = "daybook.agenda.markdown"
+effects = ["observe"]
+result = "any"
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.daybook"
+operation = "daybook.source"
+effects = ["observe"]
+result = "locator"
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.pad"
+operation = "pad.document.active"
+effects = ["observe"]
+result = "locator"
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.pad"
+operation = "pad.document.text"
+effects = ["observe"]
+result = "any"
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.fexplorer"
+operation = "fexplorer.resource.selected"
+effects = ["observe"]
+result = "locator"
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.fexplorer"
+operation = "fexplorer.preview.text"
+effects = ["observe"]
+result = "any"
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.grid"
+operation = "grid.workbook.csv"
+effects = ["observe"]
+result = "any"
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.grid"
+operation = "grid.source"
+effects = ["observe"]
+result = "locator"
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.grid"
+operation = "grid.cell.selected"
+effects = ["observe"]
+result = "any"
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+# A file's text by its name, a PDF's among them, in the documents place
+# alone.
+[[practice.operation]]
+component = "org.akashic.fexplorer"
+operation = "fexplorer.file.text"
+effects = ["observe"]
+result = "any"
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "resource"
+bindings = ["documents"]
+
+# The bound feeds: a source, the sources' list and their events, each
+# narrowed to the two feeds.  The lists the queries take are filled with
+# the feeds when the Agent names none, and an event is read only by the
+# source its reference names.
+[[practice.operation]]
+component = "org.akashic.streams"
+operation = "streams.connector.read"
+effects = ["observe"]
+result = "any"
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "resource"
+bindings = ["news", "science"]
+
+[[practice.operation]]
+component = "org.akashic.streams"
+operation = "streams.connector.query"
+effects = ["observe"]
+result = "any"
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "sources"
+bindings = ["news", "science"]
+
+[[practice.operation]]
+component = "org.akashic.streams"
+operation = "streams.event.query"
+effects = ["observe"]
+result = "any"
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "sources"
+bindings = ["news", "science"]
+
+[[practice.operation]]
+component = "org.akashic.streams"
+operation = "streams.event.read"
+effects = ["observe"]
+result = "any"
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "source"
+bindings = ["news", "science"]
+
+# Library's status, and the drafts the Agent wrote: a collection-scoped
+# query and read, each filled with the collection's domain revision and
+# request seal as Library's describe word answers them.
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.status"
+effects = ["observe"]
+result = 56
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.document.query"
+effects = ["observe"]
+result = "any"
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "collection"
+bindings = ["drafts"]
+revision = "collection_domain_revision"
+digest = "request_digest"
+
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.document.read"
+effects = ["observe"]
+result = "any"
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "collection"
+bindings = ["drafts"]
+revision = "collection_domain_revision"
+digest = "request_digest"
+
+# The changes Practice assist has reviewed.  A reminder goes into the bound
+# calendar's automations, and a draft into the drafts collection, each
+# operand filled when the Agent leaves it out.
+[[practice.operation]]
+component = "org.akashic.daybook"
+operation = "daybook.reminder.create"
+effects = ["mutate", "persist"]
+result = "any"
+presets = ["practice-assist"]
+
+[[practice.operation.scope]]
+key = "calendar"
+bindings = ["calendar"]
+
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.document.create"
+effects = ["mutate", "persist"]
+result = 357
+presets = ["practice-assist"]
+
+[[practice.operation.scope]]
+key = "collection"
+bindings = ["drafts"]
+
+[[practice.operation]]
+component = "org.akashic.pad"
+operation = "pad.document.open"
+effects = ["navigate"]
+result = "locator"
+presets = ["practice-assist"]
+
+[[practice.operation.scope]]
+key = "resource"
+bindings = ["documents"]
+
+[[practice.operation]]
+component = "org.akashic.fexplorer"
+operation = "fexplorer.resource.reveal"
+effects = ["navigate"]
+result = "locator"
+presets = ["practice-assist"]
+
+[[practice.operation.scope]]
+key = "resource"
+bindings = ["documents"]
+
+[[practice.operation]]
+component = "org.akashic.grid"
+operation = "grid.workbook.save"
+effects = ["persist"]
+result = 8
+presets = ["practice-assist"]
+scope = "any"
+
+# The sandbox: pure computation with no effects, for the preset that does
+# changes.
+[[practice.operation]]
+component = "org.akashic.sandbox"
+operation = "org.akashic.sandbox/test"
+effects = ["observe"]
+result = "any"
+presets = ["practice-assist"]
+scope = "any"
+
+# Services Desk lends beyond the component they belong to: the resource
+# owner directory to Library, and the Bluesky account's sign-in to
+# Streams.
+[[practice.lend]]
+service = "org.akashic.runtime.resource-owners"
+component = "org.akashic.library.applet"
+
+[[practice.lend]]
+service = "org.akashic.atproto.account"
+component = "org.akashic.streams"
+
+# The one component that may publish each resource owner: Library, its
+# documents' owner.
+[[practice.publisher]]
+owner = "org.akashic.library"
+component = "org.akashic.library.applet"
+
+# Scheduled work: Daybook hands it to Desk's broker, and the Agent's
+# handler runs each Agent run, by the action's name in the
+# scheduled-action catalog.
+[practice.dispatch]
+sources = ["org.akashic.daybook"]
+
+[[practice.dispatch.handler]]
+action = "agent.run.request"
+component = "org.akashic.agent"
+
+# Who reads and who writes the places the Practice binds, unless a binding
+# names its own: the person's file tools, Pad and File Explorer, write
+# them.  An applet's own description grants it nothing there.
+[practice.places]
+writers = ["org.akashic.pad", "org.akashic.fexplorer"]
+
+# The place the person's documents go: the user volume's documents
+# folder, which the volume's boot declares, with the documents role.
+[[practice.binding]]
+name = "documents"
+label = "Documents"
+volume = "user"
+folder = "/documents"
+access = "writable"
+roles = ["documents"]
+
+# The calendar: Daybook's document, made from the sample day in the
+# documents place when the Practice is enrolled.
+[[practice.binding]]
+name = "calendar"
+label = "Calendar"
+owner = "org.akashic.daybook"
+component = "org.akashic.daybook"
+roles = ["calendar"]
+import = "vfs://documents/daybook.md"
+
+# The feeds Streams follows, each a source of its own whose seed is the
+# feed's URL: a public broadcaster's world news and a science agency's
+# news, both offered by their publishers for feed readers.  A source
+# fetches nothing until the person refreshes it.
+[[practice.binding]]
+name = "news"
+label = "World news"
+owner = "org.akashic.streams"
+component = "org.akashic.streams"
+roles = ["feed"]
+url = "https://feeds.bbci.co.uk/news/world/rss.xml"
+
+[[practice.binding]]
+name = "science"
+label = "Science news"
+owner = "org.akashic.streams"
+component = "org.akashic.streams"
+roles = ["feed"]
+url = "https://www.nasa.gov/news-release/feed/"
+
+# The drafts the Agent writes: a Library collection, empty at first.
+[[practice.binding]]
+name = "drafts"
+label = "Drafts"
+owner = "org.akashic.library"
+component = "org.akashic.library.applet"
+roles = ["drafts"]
+
+[agent]
+# The providers the Agent offers, in this order, as the first field of its
+# run settings.  Each takes an API key the user gives in the Agent, held
+# in memory only.
+providers = ["anthropic", "openai"]
+
+[machine]
+# MegaPad's external memory, and its full cores.  One core runs all that
+# Everyday holds today; the day planner, when it comes, scores on a
+# second.
+memory-mib = 384
+cores = 1
+
+[volumes.user]
+# The user's own volume.
+size-mib = 64
+
+# Its documents start as the samples Akashic keeps, copied when the volume
+# is made, and never again.
+[[volumes.user.folder]]
+path = "/documents"
+from = "akashic:assets/samples/desktop"
+
+[volumes.system]
+# Module source beside the token forms, which the Workshop will need.
+keep-source = false
+
+[viewer]
+cols = 160
+rows = 48
+font-size = 16
+
+[network]
+# The Agent's providers and Streams' feeds are on the internet.  Local
+# access stays off, so the machine reaches neither this computer nor the
+# local network.
+enabled = true
+
+# Desk's system settings, written to the settings volume as system.toml.
+[desk.rich-terminal]
+safe-mode = false
+full-refresh-quiet-ms = 1000
+full-refresh-interval-ms = 5000
