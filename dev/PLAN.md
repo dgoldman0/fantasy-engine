@@ -1229,7 +1229,13 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   version lands, and scripts a person writes run in the sandbox once Uroko
   compiles to the sandbox's format. By estimate 70 to 110 agent hours in
   seven slices, after Part 6's groundwork; no configuration's journey
-  needs a script.
+  needs a script. The first slice was done on 2026-12-13 (Akashic
+  2dee61a33). A Practice's policy declares its scripts, their triggers and
+  the rows that name them; enrollment refuses a script whose code no
+  shipped module registers, or one without its budgets; and the image tool
+  ships each script from a catalog whose every script passes Uroko's
+  checker. The shared call path, which the Agent's gateway and the runner
+  will both use, comes next.
 
 Done when each configuration's applets open from its Practice, no applet is
 queued by autoexec text, and Desk's code names no applet.
