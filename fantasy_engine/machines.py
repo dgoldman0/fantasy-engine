@@ -284,13 +284,17 @@ def check(machine: Machine, source: Trees) -> dict:
     return json.loads(result.stdout)
 
 
-def stale(machine: Machine, source: Trees) -> str | None:
+def stale(machine: Machine, source: Trees, *, journey: bool = False) -> str | None:
     """Why MACHINE needs a build before it runs, or None when its volumes
-    are built from what SOURCE and its configuration hold now."""
+    are built from what SOURCE and its configuration hold now, for a
+    JOURNEY when one asks."""
 
     built = manifest(machine)
     if built is None:
         return "it has not been built"
+    if bool((built.get("built_from") or {}).get("journey")) != journey:
+        return ("it was built for use, not for a journey" if journey
+                else "it was built for a journey")
     volumes = [name for name in built.get("storage", {}).values() if name]
     if any(not (machine.folder / name).is_file() for name in volumes):
         return "a volume is missing"
@@ -306,9 +310,12 @@ def stale(machine: Machine, source: Trees) -> str | None:
     return None
 
 
-def build(machine: Machine, source: Trees, *, log: Log = print) -> dict:
+def build(machine: Machine, source: Trees, *, journey: bool = False,
+          log: Log = print) -> dict:
     """Build MACHINE's volumes in its folder from SOURCE and return the new
-    session manifest.  The user volume is kept when it exists."""
+    session manifest.  The user volume is kept when it exists.  A build for
+    a JOURNEY runs the Agent's scripted provider and lends recorded
+    networks in place of the real ones, which its manifest records."""
 
     folder = components.private_folder(machine.folder)
     built_from = folder / BUILT_FROM_NAME
@@ -319,7 +326,8 @@ def build(machine: Machine, source: Trees, *, log: Log = print) -> dict:
     log(f"Building {machine.name}")
     with scratch(machine) as temporary:
         result = _tool(source, "build", str(machine.configuration), str(folder / IMAGE_NAME),
-                       "--built-from", str(built_from), scratch=temporary)
+                       "--built-from", str(built_from), *(("--journey",) if journey else ()),
+                       scratch=temporary)
     if result.returncode != 0:
         raise MachineError(f"the image tool could not build {machine.name}")
     built = manifest(machine)
@@ -434,13 +442,15 @@ def exposed(machine: Machine, built: Mapping) -> list[str]:
 
 
 def run(machine: Machine, source: Trees, *, data_dir: Path | str | None = None,
-        viewer: bool = True, debug_access: bool = False, log: Log = print) -> int:
+        viewer: bool = True, debug_access: bool = False, journey: bool = False,
+        log: Log = print) -> int:
     """Build MACHINE when what it was built from changed, serve it, and
     open the viewer; the server stops when the viewer closes.  Without
-    VIEWER, serve until interrupted."""
+    VIEWER, serve until interrupted.  For a JOURNEY it serves a build for
+    a journey (build), making one when the last build was not."""
 
-    reason = stale(machine, source)
-    built = build(machine, source, log=log) if reason else manifest(machine)
+    reason = stale(machine, source, journey=journey)
+    built = build(machine, source, journey=journey, log=log) if reason else manifest(machine)
     if reason:
         log(f"Built {machine.name}: {reason}")
     problems = exposed(machine, built)

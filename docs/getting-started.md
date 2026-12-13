@@ -164,6 +164,12 @@ the machine's memory, keys included, and pause, step or reset it. Use it only
 while you develop. Without it, the server also keeps its memory out of crash
 dumps and closed to other programs.
 
+`fantasy-engine build --journey` and `run --journey` build a configuration
+the way the project's own journeys drive it: the Agent answers from a
+script instead of an AI provider, and Streams and the Bluesky account reach
+recorded answers instead of the internet. A machine built that way is for
+testing, and a later `run` without `--journey` builds it again for use.
+
 A machine reaches the internet only when its configuration turns the network
 on, and it never reaches your computer or your local network unless the
 configuration sets `local-access`. The Desktop's configuration turns the

@@ -1,8 +1,8 @@
 """The fantasy-engine command (PLAN.md Part 4c).
 
     fantasy-engine list
-    fantasy-engine build NAME
-    fantasy-engine run NAME [--no-viewer] [--debug-access]
+    fantasy-engine build NAME [--journey]
+    fantasy-engine run NAME [--no-viewer] [--debug-access] [--journey]
     fantasy-engine new NAME FROM
     fantasy-engine doctor
     fantasy-engine prepare
@@ -15,7 +15,9 @@ closes.  ``new`` copies a configuration under a new name for the user to
 edit.  ``doctor`` checks what this computer needs and says what to do about
 anything missing.  ``prepare`` assembles the components at the commits
 ``components.toml`` records and builds their native parts, which ``build``
-and ``run`` also do.
+and ``run`` also do.  ``--journey`` builds a configuration as a journey
+drives it, with the Agent's scripted provider and recorded networks in
+place of the real ones, and ``run --journey`` serves that build.
 With ``--workspace DIR`` the commands use that workspace's checkouts as they
 stand instead, which is development mode.
 """
@@ -42,6 +44,13 @@ def _add_sources(parser: argparse.ArgumentParser) -> None:
         help="where assembled components are kept (default: ~/.cache/fantasy-engine)")
 
 
+def _add_journey(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--journey", action="store_true",
+        help="build it as a journey drives it: the Agent's scripted provider "
+             "and recorded networks in place of the real ones")
+
+
 def _add_data(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--data-dir", type=Path, metavar="DIR",
@@ -61,6 +70,7 @@ def _parser() -> argparse.ArgumentParser:
 
     build = commands.add_parser("build", help="build a configuration's volumes")
     build.add_argument("name")
+    _add_journey(build)
     _add_sources(build)
     _add_data(build)
 
@@ -73,6 +83,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--debug-access", action="store_true",
         help="let clients read the machine's memory and control it over the socket")
+    _add_journey(run)
     _add_sources(run)
     _add_data(run)
 
@@ -120,7 +131,7 @@ def _list(args: argparse.Namespace) -> int:
 def _build(args: argparse.Namespace) -> int:
     machine = machines.find(args.name, args.data_dir)
     with machines.in_use(machine):
-        machines.build(machine, _trees(args))
+        machines.build(machine, _trees(args), journey=args.journey)
     return 0
 
 
@@ -128,7 +139,8 @@ def _run(args: argparse.Namespace) -> int:
     machine = machines.find(args.name, args.data_dir)
     with machines.in_use(machine):
         return machines.run(machine, _trees(args), data_dir=args.data_dir,
-                            viewer=not args.no_viewer, debug_access=args.debug_access)
+                            viewer=not args.no_viewer, debug_access=args.debug_access,
+                            journey=args.journey)
 
 
 def _new(args: argparse.Namespace) -> int:

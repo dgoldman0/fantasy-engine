@@ -114,6 +114,40 @@ def test_a_build_is_stale_when_what_it_was_built_from_changed(tmp_path, monkeypa
     assert machines.stale(machine, trees) == "its configuration changed"
     said.update(sha256="c", folders_sha256="changed")
     assert machines.stale(machine, trees) == "the files its volumes start with changed"
+    # A journey runs only a build for a journey, and a person's run never one.
+    said.update(folders_sha256="d")
+    assert machines.stale(machine, trees, journey=True) == (
+        "it was built for use, not for a journey")
+    journey = dict(MANIFEST, built_from=dict(MANIFEST["built_from"], journey=True))
+    (folder / machines.MANIFEST_NAME).write_text(json.dumps(journey))
+    assert machines.stale(machine, trees, journey=True) is None
+    assert machines.stale(machine, trees) == "it was built for a journey"
+
+
+def test_a_build_for_a_journey_asks_the_image_tool_for_one(tmp_path, monkeypatch):
+    """build and run --journey reach the image tool's build as --journey,
+    and a build without it does not ask."""
+
+    folder = _own(tmp_path, "mine")
+    machine = machines.find("mine", tmp_path)
+    calls = []
+
+    def tool(source, *arguments, capture=False, scratch=None):
+        calls.append(arguments)
+        (folder / machines.MANIFEST_NAME).write_text(json.dumps(MANIFEST))
+        return subprocess.CompletedProcess(arguments, 0, "", "")
+
+    monkeypatch.setattr(machines, "_tool", tool)
+    monkeypatch.setattr(machines, "trees", lambda **ignored: _trees(tmp_path))
+    assert command.main(["build", "mine", "--journey", "--data-dir", str(tmp_path)]) == 0
+    assert calls[-1][0] == "build" and calls[-1][-1] == "--journey"
+    assert command.main(["build", "mine", "--data-dir", str(tmp_path)]) == 0
+    assert "--journey" not in calls[-1]
+    served = []
+    monkeypatch.setattr(machines, "run", lambda *args, **options: served.append(options) or 0)
+    assert command.main(["run", "mine", "--no-viewer", "--journey",
+                         "--data-dir", str(tmp_path)]) == 0
+    assert served[-1]["journey"] is True and served[-1]["viewer"] is False
 
 
 def test_new_copies_the_file_and_the_folders_beside_it(tmp_path, monkeypatch):
@@ -225,7 +259,7 @@ def test_run_refuses_files_another_account_could_read(tmp_path, monkeypatch):
     def no_server(*args, **kwargs):
         raise AssertionError("an exposed machine starts no server")
 
-    monkeypatch.setattr(machines, "stale", lambda machine, source: None)
+    monkeypatch.setattr(machines, "stale", lambda machine, source, journey=False: None)
     monkeypatch.setattr(machines.subprocess, "Popen", no_server)
     with pytest.raises(machines.MachineError, match="must be the user's alone"):
         machines.run(machine, _trees(tmp_path), data_dir=tmp_path)
@@ -271,7 +305,7 @@ def test_a_run_writes_nothing_outside_the_configurations_folder(tmp_path, monkey
     request.addfinalizer(lambda: shutil.rmtree(runtime, ignore_errors=True))
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
     monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
-    monkeypatch.setattr(machines, "stale", lambda machine, source: None)
+    monkeypatch.setattr(machines, "stale", lambda machine, source, journey=False: None)
 
     assert machines.run(machine, trees, data_dir=tmp_path / "data",
                         log=lambda message: None) == 0

@@ -1,0 +1,1 @@
+Hello from Fantasy Engine, a computer designed from the chips up and running as a simulation on a PC. This post was written in its own editor and sent from its own desktop, after a review that showed exactly what would go out.
