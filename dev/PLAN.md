@@ -156,9 +156,12 @@ All were taken on 2026-10-27, except decisions 35 and 36, taken on
     MegaPad's die wouldn't change the collector's limit either
     (decision 28), so LM1 stays a chiplet.
 30. Leviathan gets a language of its own, named Uroko, the Japanese word for
-    a scale (named 2026-11-20). Whether it is called Uroko or Uroko Forth is
-    settled once the checker and compiler show how far it departs from
-    Forth. Its meaning covers both plain data and collected objects, so it
+    a scale (named 2026-11-20). It is called Uroko, not Uroko Forth
+    (decided 2026-12-13): written out on paper, the core of score-guided
+    search and of Study's concept map departs from Forth in meaning in 87 of
+    its 104 definitions, nearly all through collected objects, while its
+    syntax stays Forth's and its plain-data side is Forth itself. Its
+    meaning covers both plain data and collected objects, so it
     uses both of Leviathan's engines natively without naming either
     (decision 31). Existing languages each assume one
     kind of memory. Lisp, Factor, Joy, Erlang and Pony let a collector own

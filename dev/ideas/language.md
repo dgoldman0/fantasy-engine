@@ -325,9 +325,12 @@ whole (decision 30). They are worth reading before the design goes further.
 
 ## Open questions
 
-- **Name.** Uroko, the Japanese word for a scale, chosen on 2026-11-20 for
-  Leviathan's scales. It is Uroko Forth instead if the checker and compiler
-  show it to be a dialect of Forth rather than a language of its own.
+- **Name** (decided 2026-12-13). Uroko, the Japanese word for a scale,
+  chosen on 2026-11-20 for Leviathan's scales, and not Uroko Forth: a paper
+  study of the release's own code in the language, the core of score-guided
+  search and of Study's concept map, found 87 of its 104 definitions
+  departing from Forth in meaning, nearly all through collected objects,
+  while its syntax stays Forth's (decision 30).
 - **How kinds are written** (decided 2026-11-20). A kind follows its item's
   name after a colon, inside the usual stack comment, as Factor writes
   stack effects: `( buf: span  c: concept -- n: u )`. A slot that holds an
