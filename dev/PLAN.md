@@ -1307,12 +1307,16 @@ material whose licences are confirmed at the source before it is committed.
 The configurations need nothing outside the machine beyond the person's own
 AI provider key, their own Bluesky account and public feeds. Part 6's own
 work comes to fifteen slices, by estimate 107 to 181 agent hours and
-fourteen closing runs. It follows 5b's last slices, starting with shared
-groundwork: Library in the image tool, reading a named file's text, Daybook's
-reminder operation for the Agent, and Library documents created into a
-collection. When Library starts to answer requests to open a resource, Desk
-routes each such request by the resource it names, since today it resolves
-a request by its name alone and refuses when two applets answer it.
+fourteen closing runs. The shared groundwork, its first four slices, was
+done on 2026-12-13 (Akashic 28b03b2ab, fantasy-engine 684bb88). Library is
+among the image tool's applets, and a configuration can be built through
+the command for a journey. The Agent reads a named file's text, a PDF's
+included, and sets reminders in a bound calendar. Library documents are
+created into a collection with their lineage, and Library opens on a
+collection and answers its operations while its lens is closed. Desk routes
+each request to open a resource by the resource it names, so several
+applets can open resources side by side. Everyday's file and journey come
+next.
 
 Done when each of the first four runs from the command and passes its
 journey. Investigation follows the same steps after the alpha.
