@@ -1229,13 +1229,15 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   version lands, and scripts a person writes run in the sandbox once Uroko
   compiles to the sandbox's format. By estimate 70 to 110 agent hours in
   seven slices, after Part 6's groundwork; no configuration's journey
-  needs a script. The first slice was done on 2026-12-13 (Akashic
-  2dee61a33). A Practice's policy declares its scripts, their triggers and
-  the rows that name them; enrollment refuses a script whose code no
-  shipped module registers, or one without its budgets; and the image tool
-  ships each script from a catalog whose every script passes Uroko's
-  checker. The shared call path, which the Agent's gateway and the runner
-  will both use, comes next.
+  needs a script. The first two slices were done on 2026-12-13 (Akashic
+  2dee61a33 and 1791d1a8e). A Practice's policy declares its scripts, their
+  triggers and the rows that name them; enrollment refuses a script whose
+  code no shipped module registers, or one without its budgets; and the
+  image tool ships each script from a catalog whose every script passes
+  Uroko's checker. The Agent's delegated calls take one path in interop,
+  which the script runner will use for its own calls, and a capability
+  facet can mark a change that commits within a permission the person
+  approved. The broker's script action comes next.
 
 Done when each configuration's applets open from its Practice, no applet is
 queued by autoexec text, and Desk's code names no applet.
@@ -1321,8 +1323,11 @@ included, and sets reminders in a bound calendar. Library documents are
 created into a collection with their lineage, and Library opens on a
 collection and answers its operations while its lens is closed. Desk routes
 each request to open a resource by the resource it names, so several
-applets can open resources side by side. Everyday's file and journey come
-next.
+applets can open resources side by side. Everyday's file and journey were
+done the same day (Akashic bd65c39b8, fantasy-engine 8c8ec99): Everyday
+ships beside the Desktop with its documents, calendar, two public news
+feeds and drafts bound, and its journey runs through the command with the
+scripted provider and recorded networks.
 
 Done when each of the first four runs from the command and passes its
 journey. Investigation follows the same steps after the alpha.

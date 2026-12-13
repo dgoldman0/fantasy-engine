@@ -449,7 +449,8 @@ the view's code, and in Forth under 9d's rules if it cannot yet.
 
 ## In the Workshop
 
-The Workshop teaches the system by building with it, in Forth on MegaPad and
-Lisp on LM1 side by side (Part 7). Tools that show where the job service
+The Workshop teaches the system by building with it, in Forth and in Uroko,
+whose tasks run on MegaPad or LM1 wherever the compiler places them (Part 7,
+decision 44). Tools that show where the job service
 placed each task would let a learner watch both engines at work in one
 program.
