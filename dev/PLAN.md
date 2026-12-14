@@ -1330,7 +1330,13 @@ applets can open resources side by side. Everyday's file and journey were
 done the same day (Akashic bd65c39b8, fantasy-engine 8c8ec99): Everyday
 ships beside the Desktop with its documents, calendar, two public news
 feeds and drafts bound, and its journey runs through the command with the
-scripted provider and recorded networks.
+scripted provider and recorded networks. Library's PDF import and Pad's
+new-file operation were done next (Akashic 241f25ab6 and 4286375d4). A PDF
+in a Practice's seed becomes a Library capture of its text, whose origin is
+the PDF file, with a line at each page's start that names the page's label.
+Pad writes a new file in a bound place after the person reviews its name
+and text, and never writes over a file; no shipped configuration grants
+that yet, and the Workshop's file is to grant it.
 
 Done when each of the first four runs from the command and passes its
 journey. Investigation follows the same steps after the alpha.
