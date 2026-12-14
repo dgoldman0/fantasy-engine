@@ -1247,7 +1247,16 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   states the largest result of every operation it publishes, and a
   Practice's row can only narrow it; a run's own committed change moves its
   view of the resource the change named, so the run's next call sees it.
-  The script runner comes next.
+  The fourth slice, the runner, was done on 2026-12-14 (Akashic 2e4a113fe
+  and aaee634b0). It follows each approved script's triggers and makes the
+  script's calls through the path the Agent's calls take, under the
+  authority Desk compiles from the script's rows, and a revoked permission
+  reaches it at its next tick. Desk shows a Practice's scripts on Alt+T, marks its status
+  `[Practice: script]` when a script needs the person, and stops a run from
+  that screen. A configuration without scripts, as every shipped one is
+  today, holds no runner. The fifth slice comes next: the change feeds that
+  owners publish, Library's feed of a collection's changes, and the
+  mechanism's own journey.
 
 Done when each configuration's applets open from its Practice, no applet is
 queued by autoexec text, and Desk's code names no applet.
@@ -1353,7 +1362,16 @@ bound as the site over it, read-only: static files only, refusing any path
 that leaves the place and any method that would change it. No shipped
 configuration names a port, so no listener runs yet. The command is to set
 the port it forwards from the person's own computer, and Publishing's
-journey is the listener's first run end to end.
+journey is the listener's first run end to end. The Agent's citations were
+done the same day (Akashic fe5582f61). The Agent cites only what its run
+read: each exact read reaches the model as a numbered source, a reply's
+`[N]` or `[N, p. LABEL]` resolves against those reads alone, and a sources
+card shows the person each citation's title, revision and page. Library's
+reads within a collection now see its captures too, so a PDF's pages can be
+cited. A summary the Agent saves into a collection carries the revisions it
+cites as its lineage, which the person reviews before the one commit, and
+content citing a source the run never read is refused. Study's journey is
+the first to show citations end to end.
 
 Done when each of the first four runs from the command and passes its
 journey. Investigation follows the same steps after the alpha.
