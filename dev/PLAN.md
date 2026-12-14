@@ -1240,7 +1240,14 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   Uroko's checker. The Agent's delegated calls take one path in interop,
   which the script runner will use for its own calls, and a capability
   facet can mark a change that commits within a permission the person
-  approved. The broker's script action comes next.
+  approved. The third slice was done the same day (Akashic 3b1984e99): the
+  permission a person grants a script binds exactly the script the policy
+  holds, with its rows, triggers and budgets, and Desk compiles each run's
+  authority and each watch's from that script's own rows. Each owner now
+  states the largest result of every operation it publishes, and a
+  Practice's row can only narrow it; a run's own committed change moves its
+  view of the resource the change named, so the run's next call sees it.
+  The script runner comes next.
 
 Done when each configuration's applets open from its Practice, no applet is
 queued by autoexec text, and Desk's code names no applet.
