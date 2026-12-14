@@ -1,21 +1,30 @@
 """Configurations as machines: finding them, their folders, the rebuild
-rule, the server and viewer they run with, new configurations, and a build
-in development mode through the workspace's Akashic image tool."""
+rule, the server and viewer they run with, the port a forward takes and
+keeps, new configurations, a build in development mode through the
+workspace's Akashic image tool, and a machine whose web listener is
+forwarded, built and run through the command, which serves a page to this
+host from the address the command prints."""
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
+import re
 import shutil
+import signal
+import socket
 import stat
 import subprocess
+import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
 
 from fantasy_engine import command, machines
-from fantasy_engine.workspace import workspace_root
+from fantasy_engine.workspace import FANTASY_ENGINE_ROOT, workspace_root
 
 MANIFEST = {
     "title": "Desktop",
@@ -90,11 +99,53 @@ def test_the_server_runs_the_volumes_the_manifest_names(tmp_path):
                                            debug_access=True)
     assert command_line[command_line.index("--nic") + 1] == "slirp"
     assert "--local-access" in command_line and "--debug-access" in command_line
+    assert "--forward" not in command_line
+
+    # A forward reaches the server as the host port it takes and the
+    # machine's port the configuration names.
+    forwarded = dict(MANIFEST, network={"enabled": True, "local_access": False,
+                                        "forward_port": 80})
+    command_line = machines.server_command(machine, trees, forwarded, socket_path,
+                                           host_port=41234)
+    assert command_line[command_line.index("--forward") + 1] == "41234:80"
+    assert "--local-access" not in command_line
+    with pytest.raises(machines.MachineError, match="needs a host port"):
+        machines.server_command(machine, trees, forwarded, socket_path)
 
     viewer = machines.viewer_command(trees, MANIFEST, socket_path)
     assert viewer[viewer.index("--font-size") + 1] == "16"
     assert viewer[viewer.index("--title") + 1] == "Desktop"
     assert viewer[viewer.index("--font") + 1].endswith("assets/fonts/DejaVuSansMono.ttf")
+
+
+def test_a_forward_keeps_its_port_while_nothing_else_holds_it(tmp_path):
+    """The first run takes a free port of 127.0.0.1, which the folder keeps
+    for the user alone; later runs take the same one while it is free, so
+    the machine's address stays the same, and another when something else
+    listens there, which is said and kept in its place."""
+    folder = _own(tmp_path, "mine")
+    machine = machines.find("mine", tmp_path)
+    said = []
+    port = machines.forward_port(machine, log=said.append)
+    record = folder / machines.FORWARD_NAME
+    assert json.loads(record.read_text()) == {"host_port": port}
+    assert stat.S_IMODE(record.stat().st_mode) == 0o600
+    assert machines.forward_port(machine, log=said.append) == port
+    assert said == []
+    assert machines.web_address(port) == f"http://127.0.0.1:{port}/"
+    with socket.socket() as held:
+        held.bind(("127.0.0.1", port))
+        held.listen(1)
+        moved = machines.forward_port(machine, log=said.append)
+    assert moved != port
+    assert said == [f"127.0.0.1:{port} is in use, so mine's web listener moves to "
+                    f"127.0.0.1:{moved}; links to its old address no longer reach it"]
+    assert json.loads(record.read_text()) == {"host_port": moved}
+    assert machines.forward_port(machine, log=said.append) == moved
+    # A record that holds no port is taken as none.
+    record.write_text("{}")
+    assert 1 <= machines.forward_port(machine, log=said.append) <= 65535
+    assert len(said) == 1
 
 
 def test_a_build_is_stale_when_what_it_was_built_from_changed(tmp_path, monkeypatch):
@@ -241,6 +292,203 @@ def test_a_build_in_development_mode_keeps_the_user_volume(tmp_path, monkeypatch
     assert user.read_bytes()[-4:] == b"mine"
 
 
+# A Practice that serves a site: Streams opens, Desk lends it the web
+# listener, and the site binding gives it the user volume's /site, which
+# starts with one page.  The machine's port 80 is forwarded.
+SITE_CONFIGURATION = """\
+[configuration]
+format = 1
+title = "Site"
+
+[[practice.entry]]
+component = "org.akashic.streams"
+
+[[practice.lend]]
+service = "org.akashic.web.listener"
+component = "org.akashic.streams"
+
+[[practice.binding]]
+name = "site"
+label = "Website"
+volume = "user"
+folder = "/site"
+access = "writable"
+roles = ["site"]
+writers = ["org.akashic.streams"]
+
+[network]
+enabled = true
+
+[[network.forward]]
+guest-port = 80
+
+[volumes.user]
+size-mib = 16
+
+[[volumes.user.folder]]
+path = "/site"
+from = "site"
+"""
+SITE_PAGE = b"<!doctype html>\n<title>Forwarded</title>\n<p>Served through the forward.</p>\n"
+ADDRESS = re.compile(r"site's web listener is at http://127\.0\.0\.1:(\d+)/$", re.M)
+SERVING = re.compile(r"^Serving site on (\S+); Ctrl\+C stops it$", re.M)
+
+
+def _get(port: int, host: str | None = None) -> tuple[int, bytes]:
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
+    try:
+        connection.request("GET", "/", headers={"Host": host or f"127.0.0.1:{port}"})
+        response = connection.getresponse()
+        return response.status, response.read()
+    finally:
+        connection.close()
+
+
+def _listening_on(port: int) -> set[str]:
+    """The addresses any socket of this host listens on at PORT."""
+
+    found = set()
+    for table, family in (("tcp", socket.AF_INET), ("tcp6", socket.AF_INET6)):
+        for line in Path(f"/proc/net/{table}").read_text().splitlines()[1:]:
+            fields = line.split()
+            address, hex_port = fields[1].split(":")
+            if fields[3] != "0A" or int(hex_port, 16) != port:
+                continue
+            raw = bytes.fromhex(address)
+            raw = raw[::-1] if family == socket.AF_INET else b"".join(
+                raw[i:i + 4][::-1] for i in range(0, 16, 4))
+            found.add(socket.inet_ntop(family, raw))
+    return found
+
+
+def _screen(socket_path: str) -> str:
+    """The machine's screen as text, which a server with debugging access
+    answers over its socket."""
+
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(20)
+        client.connect(socket_path)
+        client.sendall(b'{"id":1,"method":"text","params":{}}\n')
+        with client.makefile("rb") as reader:
+            answer = json.loads(reader.readline())
+    assert answer.get("ok"), answer
+    return answer["result"]["text"]
+
+
+class _CommandRun:
+    """`fantasy-engine run site --no-viewer --debug-access` over the
+    workspace, its output in a file."""
+
+    def __init__(self, data: Path, runtime: Path, log: Path):
+        self.log = log
+        with log.open("w") as stream:
+            self.process = subprocess.Popen(
+                [sys.executable, "-u", "-m", "fantasy_engine.command", "run", "site",
+                 "--no-viewer", "--debug-access", "--workspace", str(workspace_root()),
+                 "--data-dir", str(data)],
+                cwd=FANTASY_ENGINE_ROOT, stdout=stream, stderr=subprocess.STDOUT,
+                env={**os.environ, "XDG_RUNTIME_DIR": str(runtime)})
+
+    def output(self) -> str:
+        return self.log.read_text(errors="replace")
+
+    def wait_for(self, pattern: re.Pattern, seconds: float) -> re.Match:
+        deadline = time.monotonic() + seconds
+        while (match := pattern.search(self.output())) is None:
+            assert self.process.poll() is None, self.output()[-4000:]
+            assert time.monotonic() < deadline, self.output()[-4000:]
+            time.sleep(0.1)
+        return match
+
+    def screen_shows(self, socket_path: str, text: str, seconds: float) -> None:
+        """Wait until the machine's screen shows TEXT."""
+
+        deadline = time.monotonic() + seconds
+        while text not in (screen := _screen(socket_path)):
+            assert self.process.poll() is None, self.output()[-4000:]
+            assert time.monotonic() < deadline, screen
+            time.sleep(0.2)
+
+    def page(self, port: int, seconds: float) -> tuple[int, bytes]:
+        """The site's root page, once the machine's listener answers."""
+
+        deadline = time.monotonic() + seconds
+        while True:
+            try:
+                answer = _get(port)
+                if answer[0] == 200:
+                    return answer
+            except (OSError, http.client.HTTPException):
+                pass
+            assert self.process.poll() is None, self.output()[-4000:]
+            assert time.monotonic() < deadline, self.output()[-4000:]
+            time.sleep(0.2)
+
+    def stop(self) -> int:
+        if self.process.poll() is None:
+            self.process.send_signal(signal.SIGINT)
+            try:
+                self.process.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait()
+        return self.process.returncode
+
+
+@pytest.mark.skipif(not READER.is_file(),
+                    reason="the workspace's Akashic has no configuration reader")
+def test_a_forwarded_site_is_served_at_the_address_the_command_prints(tmp_path, request):
+    """A configuration whose web listener is forwarded, built and run
+    through the command in development mode: the command prints an address
+    on 127.0.0.1, the only address that listens, and the server warns of
+    it; a page of the site the Practice binds comes back from Desk's
+    listener through the forward, for either name of the loopback, and a
+    request naming another host is refused; Desk's first frame says the
+    listener is reachable there; and the next run keeps the address."""
+    try:
+        machines.trees(workspace=workspace_root())
+    except machines.MachineError as error:
+        pytest.skip(str(error))
+    data = tmp_path / "data"
+    folder = data / "configurations" / "site"
+    (folder / "site").mkdir(parents=True)
+    (folder / machines.CONFIGURATION_FILE).write_text(SITE_CONFIGURATION)
+    (folder / "site" / "index.html").write_bytes(SITE_PAGE)
+    for path in (data, data / "configurations", folder, folder / "site"):
+        path.chmod(0o700)
+    # A socket's path must fit in 108 bytes, which tmp_path's may not.
+    runtime = Path(tempfile.mkdtemp(prefix="fe-run-"))
+    request.addfinalizer(lambda: shutil.rmtree(runtime, ignore_errors=True))
+
+    run = _CommandRun(data, runtime, tmp_path / "first.log")
+    try:
+        port = int(run.wait_for(ADDRESS, 900).group(1))
+        socket_path = run.wait_for(SERVING, 60).group(1)
+        assert json.loads((folder / machines.FORWARD_NAME).read_text()) == {"host_port": port}
+        run.screen_shows(socket_path, "The web listener is reachable from outside the machine "
+                                      f"at 127.0.0.1:{port}.", 300)
+        assert run.page(port, 300) == (200, SITE_PAGE)
+        assert _listening_on(port) == {"127.0.0.1"}
+        assert _get(port, host=f"localhost:{port}") == (200, SITE_PAGE)
+        assert _get(port, host="elsewhere.test")[0] == 421
+        warning = (f"[shared] warning: Port 80 of the machine is reachable at "
+                   f"127.0.0.1:{port}: any program on this computer")
+        assert warning in run.output()
+    finally:
+        assert run.stop() == 130, run.output()[-4000:]
+    assert _listening_on(port) == set()
+
+    # The next run, with the first one's connections still closing on the
+    # port, keeps the address, which the settings name again.
+    again = _CommandRun(data, runtime, tmp_path / "second.log")
+    try:
+        assert int(again.wait_for(ADDRESS, 300).group(1)) == port
+        assert again.page(port, 300) == (200, SITE_PAGE)
+        assert "is in use" not in again.output()
+    finally:
+        assert again.stop() == 130, again.output()[-4000:]
+
+
 def test_run_refuses_files_another_account_could_read(tmp_path, monkeypatch):
     folder = _own(tmp_path, "mine")
     machine = machines.find("mine", tmp_path)
@@ -315,6 +563,74 @@ def test_a_run_writes_nothing_outside_the_configurations_folder(tmp_path, monkey
         assert seen["no_bytecode"], name
     assert not (trees.megapad / "__pycache__").exists()
     assert not (folder / machines.SCRATCH_NAME).exists()
+
+
+RECORDING_SERVER = """\
+import json, os, signal, socket, sys, time
+with open(os.path.join(os.environ["RECORD"], "server.json"), "w") as stream:
+    json.dump(sys.argv[1:], stream)
+path = sys.argv[sys.argv.index("--socket") + 1]
+if os.path.exists(path):
+    os.unlink(path)  # the last run's, as MegaPad's server replaces it
+listener = socket.socket(socket.AF_UNIX)
+listener.bind(path)
+listener.listen()
+signal.signal(signal.SIGTERM, lambda *ignored: sys.exit(0))
+while True:
+    time.sleep(0.05)
+"""
+
+
+def test_a_run_that_forwards_writes_the_address_and_prints_it(tmp_path, monkeypatch, request):
+    """Before the machine starts, a run that forwards a port takes its host
+    port, has the image tool write the address into the settings volume
+    and starts the server forwarding it; once the server serves, it says
+    where the web listener is."""
+    trees = _trees(tmp_path / "trees")
+    trees.megapad.mkdir(parents=True)
+    (trees.megapad / "megapad.py").write_text(RECORDING_SERVER)
+    (trees.megapad / "session_viewer.py").write_text("")
+    folder = _own(tmp_path / "data", "mine")
+    machine = machines.find("mine", tmp_path / "data")
+    built = dict(MANIFEST, network={"enabled": True, "local_access": False, "forward_port": 80})
+    (folder / machines.MANIFEST_NAME).write_text(json.dumps(built))
+    for name in MANIFEST["storage"].values():
+        (folder / name).write_bytes(b"")
+    for path in (folder, *folder.iterdir()):
+        path.chmod(0o700 if path.is_dir() else 0o600)
+    record = tmp_path / "record"
+    record.mkdir()
+    monkeypatch.setenv("RECORD", str(record))
+    runtime = Path(tempfile.mkdtemp(prefix="fe-run-"))
+    request.addfinalizer(lambda: shutil.rmtree(runtime, ignore_errors=True))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
+    monkeypatch.setattr(machines, "stale", lambda machine, source, journey=False: None)
+    tools = []
+
+    def tool(source, *arguments, capture=False, scratch=None):
+        tools.append(arguments)
+        return subprocess.CompletedProcess(arguments, 0, "", "")
+
+    monkeypatch.setattr(machines, "_tool", tool)
+    said = []
+    assert machines.run(machine, trees, data_dir=tmp_path / "data", log=said.append) == 0
+    port = json.loads((folder / machines.FORWARD_NAME).read_text())["host_port"]
+    assert tools == [("settings", str(machine.configuration), str(folder / machines.IMAGE_NAME),
+                      "--host-port", str(port))]
+    served = json.loads((record / "server.json").read_text())
+    assert served[served.index("--forward") + 1] == f"{port}:80"
+    assert said == [f"mine's web listener is at http://127.0.0.1:{port}/"]
+    # The next run keeps the address.
+    assert machines.run(machine, trees, data_dir=tmp_path / "data", log=said.append) == 0
+    served = json.loads((record / "server.json").read_text())
+    assert served[served.index("--forward") + 1] == f"{port}:80"
+    # The image tool's refusal stops the run before the machine starts.
+    monkeypatch.setattr(machines, "_tool", lambda source, *arguments, capture=False, scratch=None:
+                        subprocess.CompletedProcess(arguments, 1, "", "error: no room\n"))
+    (record / "server.json").unlink()
+    with pytest.raises(machines.MachineError, match="could not write mine's settings: no room"):
+        machines.run(machine, trees, data_dir=tmp_path / "data", log=said.append)
+    assert not (record / "server.json").exists()
 
 
 def test_a_configuration_another_command_holds_is_refused(tmp_path, capsys):

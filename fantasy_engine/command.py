@@ -11,7 +11,11 @@
 each is built.  ``build`` builds a configuration's volumes; ``run`` builds
 them when what they were built from changed, serves them in MegaPad's
 simulator and opens the viewer, and stops the server when the viewer
-closes.  ``new`` copies a configuration under a new name for the user to
+closes.  When the configuration forwards its web listener's port, ``run``
+takes a port of this computer's 127.0.0.1 to forward it from, the same one
+from run to run while nothing else holds it, and prints the address; the
+server warns at every start that any program on this computer can reach
+it there.  ``new`` copies a configuration under a new name for the user to
 edit.  ``doctor`` checks what this computer needs and says what to do about
 anything missing.  ``prepare`` assembles the components at the commits
 ``components.toml`` records and builds their native parts, which ``build``

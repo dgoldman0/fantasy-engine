@@ -18,6 +18,13 @@ socket and its lock, in the private runtime folder.  The programs the
 command starts keep their temporary files in a private folder inside the
 configuration's folder, which goes when they end, and write no Python
 bytecode caches into the component trees or the command's own environment.
+
+A configuration that forwards a port, its web listener's, is reached from
+this computer at a port of 127.0.0.1 that ``run`` takes: the one its last
+run took while nothing else holds it, so its address stays the same, or
+else a free one, which later runs keep.  The run writes that address into
+the settings volume through the image tool before the machine starts,
+forwards the port, and prints the address.
 """
 
 from __future__ import annotations
@@ -54,6 +61,11 @@ BUILT_FROM_NAME = "built-from.json"
 SCRATCH_NAME = "tmp"
 # The file a command locks while it builds or runs a configuration.
 LOCK_NAME = "machine.lock"
+# The file that keeps the port of 127.0.0.1 a configuration's forward last
+# took, so that its address stays the same from run to run.
+FORWARD_NAME = "forward.json"
+# The one address of this computer a forward listens on.
+FORWARD_HOST = "127.0.0.1"
 _NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}\Z")
 # How long a server may take to prepare its machine before its socket
 # answers: the boot script runs first.
@@ -341,10 +353,11 @@ def _compact(value: object) -> str:
 
 
 def server_command(machine: Machine, source: Trees, built: Mapping, socket_path: Path, *,
-                   debug_access: bool = False) -> list[str]:
+                   debug_access: bool = False, host_port: int | None = None) -> list[str]:
     """The simulator server that runs MACHINE's volumes as BUILT describes
     them, serving SOCKET_PATH, with LM-1's chiplet module on its first
-    port."""
+    port.  When BUILT's configuration forwards a port, HOST_PORT is the
+    port of this computer's 127.0.0.1 it is forwarded from."""
 
     storage = built["storage"]
     command = [sys.executable, str(source.megapad / "megapad.py"), "--mode", "simulator",
@@ -374,6 +387,10 @@ def server_command(machine: Machine, source: Trees, built: Mapping, socket_path:
         command += ["--nic", "slirp"]
         if network.get("local_access"):
             command.append("--local-access")
+        if network.get("forward_port"):
+            if host_port is None:
+                raise MachineError(f"{machine.name} forwards a port, which needs a host port")
+            command += ["--forward", f"{host_port}:{network['forward_port']}"]
     if debug_access:
         command.append("--debug-access")
     command += ["--chiplet", str(chiplet_module(source.lm1))]
@@ -422,6 +439,70 @@ def _stop(server: subprocess.Popen) -> None:
             server.wait(timeout=10.0)
 
 
+def _free(port: int) -> bool:
+    """Whether a forward could listen on PORT of this computer's 127.0.0.1
+    now: nothing else listens there.  The probe binds as the forward does,
+    letting the port's closed connections, which wait out their last
+    minute, stand, so a run soon after another keeps its address."""
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind((FORWARD_HOST, port))
+        except OSError:
+            return False
+    return True
+
+
+def forward_port(machine: Machine, *, log: Log = print) -> int:
+    """The port of this computer's 127.0.0.1 a run of MACHINE forwards its
+    web listener from: the one its last run took, while nothing else holds
+    it, or else a free one the system gives, which is kept in MACHINE's
+    folder for the runs after.  Pages and feeds name the address, so a
+    changed port is said."""
+
+    folder = components.private_folder(machine.folder)
+    record = folder / FORWARD_NAME
+    kept = None
+    try:
+        kept = int(json.loads(record.read_text(encoding="utf-8"))["host_port"])
+    except (FileNotFoundError, ValueError, KeyError, TypeError):
+        pass
+    if kept is not None and 1 <= kept <= 65535 and _free(kept):
+        return kept
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind((FORWARD_HOST, 0))
+        port = probe.getsockname()[1]
+    if kept is not None:
+        log(f"{FORWARD_HOST}:{kept} is in use, so {machine.name}'s web listener moves to "
+            f"{FORWARD_HOST}:{port}; links to its old address no longer reach it")
+    descriptor = os.open(record, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        json.dump({"host_port": port}, stream)
+    return port
+
+
+def web_address(host_port: int) -> str:
+    """Where a browser on this computer reaches a web listener forwarded
+    from HOST_PORT."""
+
+    return f"http://{FORWARD_HOST}:{host_port}/"
+
+
+def write_settings(machine: Machine, source: Trees, host_port: int, *,
+                   scratch: Path | None = None) -> None:
+    """Have the image tool write MACHINE's settings volume with its web
+    listener open for requests naming 127.0.0.1:HOST_PORT, as the run that
+    forwards that port needs before the machine starts."""
+
+    result = _tool(source, "settings", str(machine.configuration),
+                   str(machine.folder / IMAGE_NAME), "--host-port", str(host_port),
+                   capture=True, scratch=scratch)
+    if result.returncode != 0:
+        raise MachineError(f"the image tool could not write {machine.name}'s settings: "
+                           + result.stderr.strip().removeprefix("error: "))
+
+
 def exposed(machine: Machine, built: Mapping) -> list[str]:
     """What of MACHINE's folder another account owns or could read or
     write: the folder itself, each volume BUILT names, and the manifest.
@@ -447,7 +528,10 @@ def run(machine: Machine, source: Trees, *, data_dir: Path | str | None = None,
     """Build MACHINE when what it was built from changed, serve it, and
     open the viewer; the server stops when the viewer closes.  Without
     VIEWER, serve until interrupted.  For a JOURNEY it serves a build for
-    a journey (build), making one when the last build was not."""
+    a journey (build), making one when the last build was not.  A machine
+    that forwards a port takes its host port (forward_port), writes the
+    address into its settings, and says where its web listener is once
+    the server serves."""
 
     reason = stale(machine, source, journey=journey)
     built = build(machine, source, journey=journey, log=log) if reason else manifest(machine)
@@ -461,11 +545,18 @@ def run(machine: Machine, source: Trees, *, data_dir: Path | str | None = None,
     if _answers(socket_path):
         raise MachineError(f"{machine.name} is already running on {socket_path}")
     with scratch(machine) as temporary:
+        host_port = None
+        if (built.get("network") or {}).get("forward_port"):
+            host_port = forward_port(machine, log=log)
+            write_settings(machine, source, host_port, scratch=temporary)
         children = environment(source, temporary)
         server = subprocess.Popen(server_command(machine, source, built, socket_path,
-                                                 debug_access=debug_access), env=children)
+                                                 debug_access=debug_access,
+                                                 host_port=host_port), env=children)
         try:
             _await_server(server, socket_path, SERVER_START_SECONDS)
+            if host_port is not None:
+                log(f"{machine.name}'s web listener is at {web_address(host_port)}")
             if not viewer:
                 log(f"Serving {machine.name} on {socket_path}; Ctrl+C stops it")
                 return server.wait()

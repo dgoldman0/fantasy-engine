@@ -114,8 +114,12 @@ The file is in TOML, the format Desk's own settings use. Its tables say:
   `font-size`.
 - `[network]`: `enabled` lets the machine reach the internet, and
   `local-access` also lets it reach your computer and your local network.
+  A `[[network.forward]]` table with a `guest-port` lets programs on your
+  computer reach the machine's web listener, which takes that port of the
+  machine; see below.
 - `[desk.rich-terminal]` and the other `desk` tables: values for Desk's
-  system settings.
+  system settings. The web listener's settings come from
+  `[[network.forward]]` alone.
 
 The command refuses a table or setting it does not know and names it, so a
 misspelt setting never passes unnoticed. Akashic's
@@ -188,6 +192,28 @@ network on, so the Agent can reach its providers and Streams its feeds, and
 leaves local access off. With local access on, any program on the
 machine can reach services there that expect only local callers, and both
 the command and Desk warn about it at every start.
+
+Nothing on your computer reaches the machine unless its configuration
+forwards a port, as a configuration that serves a website does:
+
+```toml
+[network]
+enabled = true
+
+[[network.forward]]
+guest-port = 80
+```
+
+The machine's web listener then takes port 80 of the machine, and `run`
+takes a port on your computer's 127.0.0.1, which no other computer reaches,
+and prints the address, such as `http://127.0.0.1:41234/`. Open it in a
+browser on your computer; `localhost` with the same port works too. The
+command keeps the port in the configuration's folder and takes it again at
+every run while nothing else uses it, so the address, and the links and
+feeds that name it, stay the same; when another program has taken it, `run`
+takes another and says so. Any program on your computer, another account's
+included, can reach the machine's port through that address, so the command
+and Desk warn about it at every start.
 
 The machine's memory lives in the server's process, and your computer may
 write that memory to its swap space on the drive. Keys the machine holds can
