@@ -1343,7 +1343,17 @@ in a Practice's seed becomes a Library capture of its text, whose origin is
 the PDF file, with a line at each page's start that names the page's label.
 Pad writes a new file in a bound place after the person reviews its name
 and text, and never writes over a file; no shipped configuration grants
-that yet, and the Workshop's file is to grant it.
+that yet, and the Workshop's file is to grant it. Publishing's feed writers
+and the site's listener were done on 2026-12-14 (Akashic 5c0b73443 and
+a196fa1f3). Akashic writes Atom and JSON Feed from the model its readers
+read, and its readers read every feed it writes back exactly. Desk hosts a
+web listener when its system settings name a port, and lends it only to
+the components a Practice's lending rows name. Streams serves the place
+bound as the site over it, read-only: static files only, refusing any path
+that leaves the place and any method that would change it. No shipped
+configuration names a port, so no listener runs yet. The command is to set
+the port it forwards from the person's own computer, and Publishing's
+journey is the listener's first run end to end.
 
 Done when each of the first four runs from the command and passes its
 journey. Investigation follows the same steps after the alpha.
