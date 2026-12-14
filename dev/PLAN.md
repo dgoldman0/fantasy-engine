@@ -1359,19 +1359,26 @@ read, and its readers read every feed it writes back exactly. Desk hosts a
 web listener when its system settings name a port, and lends it only to
 the components a Practice's lending rows name. Streams serves the place
 bound as the site over it, read-only: static files only, refusing any path
-that leaves the place and any method that would change it. No shipped
-configuration names a port, so no listener runs yet. The command is to set
-the port it forwards from the person's own computer, and Publishing's
-journey is the listener's first run end to end. The Agent's citations were
-done the same day (Akashic fe5582f61). The Agent cites only what its run
-read: each exact read reaches the model as a numbered source, a reply's
-`[N]` or `[N, p. LABEL]` resolves against those reads alone, and a sources
-card shows the person each citation's title, revision and page. Library's
-reads within a collection now see its captures too, so a PDF's pages can be
-cited. A summary the Agent saves into a collection carries the revisions it
-cites as its lineage, which the person reviews before the one commit, and
-content citing a source the run never read is refused. Study's journey is
-the first to show citations end to end.
+that leaves the place and any method that would change it. The Agent's
+citations were done the same day (Akashic fe5582f61). The Agent cites only
+what its run read: each exact read reaches the model as a numbered source, a
+reply's `[N]` or `[N, p. LABEL]` resolves against those reads alone, and a
+sources card shows the person each citation's title, revision and page.
+Library's reads within a collection now see its captures too, so a PDF's
+pages can be cited. A summary the Agent saves into a collection carries the
+revisions it cites as its lineage, which the person reviews before the one
+commit, and content citing a source the run never read is refused. Study's
+journey is the first to show citations end to end. The forwarded port the
+listener needs from Part 4 was done the same day (MegaPad 639d5183, Akashic
+30dd7d1cb, fantasy-engine f17d566). A configuration names its web listener's
+port in the machine with `[[network.forward]]`, and `run` forwards a port of
+the computer's 127.0.0.1 to it. The command keeps that port while nothing
+else takes it, so a site's address and its feeds' links stay the same,
+writes Desk's listen-port and authority into the settings before boot, and
+prints the address. MegaPad's server and Desk warn at every start that any
+program on the computer can reach the machine there. Configurations no
+longer set `[desk.web]` themselves. No shipped configuration forwards a port
+yet, so Publishing's journey is the listener's first run end to end.
 
 Done when each of the first four runs from the command and passes its
 journey. Investigation follows the same steps after the alpha.

@@ -330,8 +330,9 @@ The rules:
   names resolve inside that component at its recorded commit. The canonical
   file's folder in Akashic follows C4's recommendation.
 - `[viewer]` sets the terminal's size and the font size for `run`; the
-  journey sets its own. `[network]` turns on the network of stage 7 and will
-  list the forwarded ports.
+  journey sets its own. `[network]` turns on the network of stage 7, and a
+  `[[network.forward]]` row names the port of Desk's web listener in the
+  machine, which `run` forwards from a port of 127.0.0.1 that it keeps.
 - `keep-source` writes module source beside the token forms, as the
   Workshop needs (Part 7).
 - Tables named after Desk's settings files, such as `[desk.rich-terminal]`,
