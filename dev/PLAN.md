@@ -1251,12 +1251,12 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   and aaee634b0). It follows each approved script's triggers and makes the
   script's calls through the path the Agent's calls take, under the
   authority Desk compiles from the script's rows, and a revoked permission
-  reaches it at its next tick. Desk shows a Practice's scripts on Alt+T, marks its status
-  `[Practice: script]` when a script needs the person, and stops a run from
-  that screen. A configuration without scripts, as every shipped one is
-  today, holds no runner. The fifth slice comes next: the change feeds that
-  owners publish, Library's feed of a collection's changes, and the
-  mechanism's own journey.
+  reaches it at its next tick. Desk shows a Practice's scripts on Alt+T,
+  marks its status `[Practice: script]` when a script needs the person, and
+  stops a run from that screen. A configuration without scripts, as every
+  shipped one is today, holds no runner. The fifth slice comes next: the
+  change feeds that owners publish, Library's feed of a collection's
+  changes, and the mechanism's own journey.
 
 Done when each configuration's applets open from its Practice, no applet is
 queued by autoexec text, and Desk's code names no applet.
