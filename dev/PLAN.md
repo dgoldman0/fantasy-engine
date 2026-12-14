@@ -1379,6 +1379,14 @@ prints the address. MegaPad's server and Desk warn at every start that any
 program on the computer can reach the machine there. Configurations no
 longer set `[desk.web]` themselves. No shipped configuration forwards a port
 yet, so Publishing's journey is the listener's first run end to end.
+Posting to Bluesky from Pad was done on 2026-12-14 (Akashic 830fb77de,
+fantasy-engine 2fe1526). A draft that Library keeps opens in Pad from
+Streams' Drafts, Desk's review shows the exact text that would leave the
+machine, and on Send Streams posts it through its outbox with the account's
+session. Library records the delivery against the version sent. Everyday
+binds the Bluesky destination, and its journey posts end to end. The posting
+path now loads at boot, and making it load on first use, as Desk's account
+part does, is the next Streams work.
 
 Done when each of the first four runs from the command and passes its
 journey. Investigation follows the same steps after the alpha.
