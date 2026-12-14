@@ -439,17 +439,27 @@ class _CommandRun:
                     reason="the workspace's Akashic has no configuration reader")
 def test_a_forwarded_site_is_served_at_the_address_the_command_prints(tmp_path, request):
     """A configuration whose web listener is forwarded, built and run
-    through the command in development mode: the command prints an address
+    through the command in development mode, and one that sets the
+    listener's settings itself refused: the command prints an address
     on 127.0.0.1, the only address that listens, and the server warns of
     it; a page of the site the Practice binds comes back from Desk's
     listener through the forward, for either name of the loopback, and a
     request naming another host is refused; Desk's first frame says the
     listener is reachable there; and the next run keeps the address."""
     try:
-        machines.trees(workspace=workspace_root())
+        trees = machines.trees(workspace=workspace_root())
     except machines.MachineError as error:
         pytest.skip(str(error))
     data = tmp_path / "data"
+    # The forward is the one key that states the listener's port: a
+    # configuration that sets Desk's [desk.web] itself is refused.
+    own = _own(data, "own-port", (
+        '[configuration]\nformat = 1\ntitle = "Own port"\n'
+        '[[practice.entry]]\ncomponent = "org.akashic.streams"\n'
+        '[desk.web]\nlisten-port = 80\nauthority = "127.0.0.1:8080"\n'))
+    with pytest.raises(machines.MachineError, match=r"desk.web is set through \[\[network.forward\]\]"):
+        machines.check(machines.find("own-port", data), trees)
+    shutil.rmtree(own)
     folder = data / "configurations" / "site"
     (folder / "site").mkdir(parents=True)
     (folder / machines.CONFIGURATION_FILE).write_text(SITE_CONFIGURATION)
