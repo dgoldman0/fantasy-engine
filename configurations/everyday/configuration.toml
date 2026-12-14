@@ -1,8 +1,8 @@
 # Everyday: daily computing, the internet included.  Desk opens Pad, File
 # Explorer, Daybook, Streams and the Agent in tiles, and offers Grid and
 # Library on its launcher.  The Practice binds the person's documents, a
-# calendar, two news feeds and a collection of drafts, and the Agent may
-# read, draft and set reminders there.  Akashic's image tool reads this
+# calendar, two news feeds, a collection of drafts and the Bluesky account
+# posts go out as, and the Agent may read, draft and set reminders there.  Akashic's image tool reads this
 # file (python3 -m toolchain.image); docs/image/configuration.md in Akashic
 # says what each table means.
 
@@ -335,11 +335,15 @@ presets = ["practice-assist"]
 scope = "any"
 
 # Services Desk lends beyond the component they belong to: the resource
-# owner directory to Library, and the Bluesky account's sign-in to
-# Streams.
+# owner directory to Library, and to Pad, which edits the drafts Library
+# keeps; and the Bluesky account's sign-in to Streams.
 [[practice.lend]]
 service = "org.akashic.runtime.resource-owners"
 component = "org.akashic.library.applet"
+
+[[practice.lend]]
+service = "org.akashic.runtime.resource-owners"
+component = "org.akashic.pad"
 
 [[practice.lend]]
 service = "org.akashic.atproto.account"
@@ -407,13 +411,24 @@ component = "org.akashic.streams"
 roles = ["feed"]
 url = "https://www.nasa.gov/news-release/feed/"
 
-# The drafts the Agent writes: a Library collection, empty at first.
+# The drafts the Agent and the person write: a Library collection, empty
+# at first.  Streams' New post makes a post's draft here, and Pad edits it.
 [[practice.binding]]
 name = "drafts"
 label = "Drafts"
 owner = "org.akashic.library"
 component = "org.akashic.library.applet"
 roles = ["drafts"]
+
+# Where posts go: Streams' posting connector for the signed-in Bluesky
+# account.  A post goes out only when the person sends it from Pad,
+# through Desk's review.
+[[practice.binding]]
+name = "bluesky"
+label = "Bluesky"
+owner = "org.akashic.streams"
+component = "org.akashic.streams"
+roles = ["destination"]
 
 [agent]
 # The providers the Agent offers, in this order, as the first field of its

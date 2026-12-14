@@ -63,7 +63,7 @@ def test_everydays_agent_may_do_nothing_that_leaves_the_machine():
         assert not any(word in row["operation"] for word in refused), row["operation"]
         assert set(row["effects"]) <= {"observe", "navigate", "mutate", "persist"}, row
     bindings = {binding["name"] for binding in practice["binding"]}
-    assert bindings == {"documents", "calendar", "news", "science", "drafts"}
+    assert bindings == {"documents", "calendar", "news", "science", "drafts", "bluesky"}
     feeds = [binding for binding in practice["binding"] if "feed" in binding.get("roles", [])]
     assert [binding["url"].startswith("https://") for binding in feeds] == [True, True]
 
