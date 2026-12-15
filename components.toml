@@ -14,7 +14,7 @@ commit = "e4ebb5a62503ef7d09934ed391b02c27d3f5c25a"
 
 [akashic]
 repository = "https://github.com/dgoldman0/akashic.git"
-commit = "c818845117d410097846b54a1f75a0cc19a66c58"
+commit = "a9b00d7bde2ce2c54b364b22b7590243553adc11"
 
 [lm1]
 repository = "https://github.com/dgoldman0/lisp-machine-LM1.git"
