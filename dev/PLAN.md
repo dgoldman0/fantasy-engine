@@ -1397,9 +1397,10 @@ fantasy-engine 2fe1526). A draft that Library keeps opens in Pad from
 Streams' Drafts, Desk's review shows the exact text that would leave the
 machine, and on Send Streams posts it through its outbox with the account's
 session. Library records the delivery against the version sent. Everyday
-binds the Bluesky destination, and its journey posts end to end. The posting
-path now loads at boot, and making it load on first use, as Desk's account
-part does, is the next Streams work.
+binds the Bluesky destination, and its journey posts end to end. Since
+2026-12-15 (Akashic fbd010fe1) the posting path loads the first time a
+person sends a post or reads a delivery: Streams declares it a later root,
+as Desk does its account part, and the shipped images boot 43 fewer modules.
 
 Done when each of the first four runs from the command and passes its
 journey. Investigation follows the same steps after the alpha.
