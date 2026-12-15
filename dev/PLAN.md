@@ -1156,6 +1156,12 @@ Done when, on a clean Linux machine and following `README.md`, `run` boots
 the canonical Desktop configuration from recorded commits, and the physical
 journey passes through the command.
 
+Done on 2026-12-14 (fantasy-engine 9ba75e7, Akashic c94eff303). On a clean
+Ubuntu 26.04.1 machine set up as `README.md` says, `run desktop` built and
+booted the canonical Desktop from the lock file's commits, and the physical
+Desktop journey passed through the command, headless under cage, in 94
+seconds.
+
 ### Part 5. Practices open configurations
 
 Goal: a configuration's Practice decides what opens and what it can reach.
@@ -1254,9 +1260,16 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   reaches it at its next tick. Desk shows a Practice's scripts on Alt+T,
   marks its status `[Practice: script]` when a script needs the person, and
   stops a run from that screen. A configuration without scripts, as every
-  shipped one is today, holds no runner. The fifth slice comes next: the
-  change feeds that owners publish, Library's feed of a collection's
-  changes, and the mechanism's own journey.
+  shipped one is today, holds no runner. The fifth slice was done on
+  2026-12-14 (Akashic 188f6bfb5). Change feeds follow one contract, which
+  the runner checks every answer against. Library keeps each collection's
+  membership changes and publishes them as `library.collection.changes`,
+  and a request that waits for a change is held by Library's resident or
+  its lens until a change commits. Enrollment refuses a Practice with
+  scripts that does not lend the runner its view of them, and the
+  mechanism's own journey runs a Practice's script on Library's feed in
+  three linked Desk runs. The sixth slice follows Publishing's
+  prerequisites: Streams' delivery feed and Publishing's script.
 
 Done when each configuration's applets open from its Practice, no applet is
 queued by autoexec text, and Desk's code names no applet.
