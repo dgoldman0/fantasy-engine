@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{title}} - {{site_title}}</title>
+<link rel="stylesheet" href="{{root}}style.css">
+<link rel="alternate" type="application/atom+xml" href="{{root}}feed.xml">
+<link rel="alternate" type="application/feed+json" href="{{root}}feed.json">
+</head>
+<body>
+<header>
+<p class="site"><a href="{{root}}index.html">Posts</a> · <a href="{{root}}about.html">About</a></p>
+</header>
+<main>
+<article>
+<h1>{{title}}</h1>
+<p class="date"><time datetime="{{datetime}}">{{date}}</time></p>
+{{body}}
+</article>
+</main>
+<footer>
+<p class="site">Served by Fantasy Engine.</p>
+</footer>
+</body>
+</html>

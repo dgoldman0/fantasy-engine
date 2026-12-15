@@ -60,7 +60,7 @@ def test_the_catalog_holds_the_shipped_desktop_and_the_users_own(tmp_path):
     assert names["desktop"].folder == tmp_path / "configurations" / "desktop"
     assert names["mine"].own and names["mine"].folder == tmp_path / "configurations" / "mine"
     assert machines.find("mine", tmp_path) == names["mine"]
-    with pytest.raises(machines.MachineError, match="desktop, everyday, mine"):
+    with pytest.raises(machines.MachineError, match="desktop, everyday, mine, publishing"):
         machines.find("absent", tmp_path)
 
 

@@ -68,6 +68,33 @@ def test_everydays_agent_may_do_nothing_that_leaves_the_machine():
     assert [binding["url"].startswith("https://") for binding in feeds] == [True, True]
 
 
+def test_publishing_ships():
+    assert SHIPPED / "publishing" / "configuration.toml" in CONFIGURATIONS
+
+
+def test_publishings_agent_may_do_nothing_that_leaves_the_machine():
+    """Publishing grants the Agent read access to drafts, templates, and the
+    published site, and reviewed draft creation in Drafts, but never posting,
+    publishing, or any external/destructive effect; and it forwards the web
+    listener on guest port 80."""
+
+    text = (SHIPPED / "publishing" / "configuration.toml").read_text(encoding="utf-8")
+    parsed = tomllib.loads(text)
+    practice = parsed["practice"]
+    refused = ("post", "refresh", "send", "publish", "outbox", "configure", "enable",
+               "delete", "burrow")
+    for row in practice["operation"]:
+        assert not any(word in row["operation"] for word in refused), row["operation"]
+        assert set(row["effects"]) <= {"observe", "navigate", "mutate", "persist"}, row
+    bindings = {binding["name"] for binding in practice["binding"]}
+    assert bindings == {"documents", "templates", "site", "drafts", "website", "bluesky"}
+    assert parsed["network"]["enabled"] is True
+    assert parsed["network"]["forward"] == [{"guest-port": 80}]
+    lent = {(row["service"], row["component"]) for row in practice["lend"]}
+    assert ("org.akashic.web.listener", "org.akashic.streams") in lent
+    assert ("org.akashic.atproto.account", "org.akashic.streams") in lent
+
+
 def test_a_configuration_lists_once_its_file_is_there(tmp_path):
     """A configuration's folder may hold its sample folders before its file
     is written; the command lists it only once the file is there."""

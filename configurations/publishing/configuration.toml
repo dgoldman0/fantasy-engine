@@ -1,0 +1,345 @@
+# Publishing: writing for the web on this machine.  Desk opens Pad,
+# Streams, File Explorer, Library (on the drafts collection) and the Agent
+# in tiles.  The Practice binds the person's documents, editable HTML
+# templates, the static website place served over Desk's web listener,
+# Library's Drafts collection (seeded with sample drafts), the Website
+# publishing destination, and the Bluesky posting destination.  The Agent
+# may read drafts, templates, and the published site, and may draft new
+# posts into Drafts once approved; it can never post or publish.
+# Akashic's image tool reads this file (python3 -m toolchain.image);
+# docs/image/configuration.md in Akashic says what each table means.
+
+[configuration]
+format = 1
+title = "Publishing"
+description = "Writing posts, serving a static website with Atom and JSON feeds, and posting to Bluesky, with an Agent that drafts without publishing."
+
+[practice]
+# The component the Practice names as its agent principal: Desk lends
+# its authority service to it alone.
+agent = "org.akashic.agent"
+
+# The lenses Desk opens in tiles when the Practice starts, in order, by
+# their applets' components.  Pad and Streams sit side by side; Library
+# opens on the drafts collection.
+[[practice.entry]]
+component = "org.akashic.pad"
+
+[[practice.entry]]
+component = "org.akashic.streams"
+
+[[practice.entry]]
+component = "org.akashic.fexplorer"
+
+[[practice.entry]]
+component = "org.akashic.library.applet"
+binding = "drafts"
+
+[[practice.entry]]
+component = "org.akashic.agent"
+
+# The residents Desk runs before any lens, in order.  The Agent comes
+# first; Library's resident holds Library's store and answers Library's
+# operations whether or not a Library lens is open.
+[[practice.resident]]
+component = "org.akashic.agent"
+roles = ["notice", "status", "prompt", "focus"]
+
+[[practice.resident]]
+component = "org.akashic.library.applet"
+roles = []
+
+# The Agent's presets, each under the Agent's selector for it.
+[[practice.preset]]
+selector = "chat-only"
+id = "desk.chat-only"
+label = "Chat only"
+flags = ["chat-history"]
+effects = []
+disposition = "read-only"
+history-items = 12
+history-bytes = 4096
+time-ms = 600000
+memory = "any"
+tokens = "any"
+tools = 0
+disclosure = 8192
+
+[[practice.preset]]
+selector = "practice-read"
+id = "desk.practice-read"
+label = "Practice read only"
+flags = ["chat-history", "context-observe"]
+effects = ["observe"]
+disposition = "read-only"
+history-items = 12
+history-bytes = 4096
+time-ms = 600000
+memory = "any"
+tokens = "any"
+tools = 4
+disclosure = 32768
+
+[[practice.preset]]
+selector = "practice-assist"
+id = "desk.practice-assist"
+label = "Practice assist"
+flags = ["chat-history", "context-observe", "review-changes"]
+effects = ["observe", "navigate", "mutate", "persist"]
+disposition = "commit"
+history-items = 12
+history-bytes = 4096
+time-ms = 600000
+memory = "any"
+tokens = "any"
+tools = 8
+disclosure = 49152
+
+# The operations the presets reach.  Nothing the Agent may call posts,
+# publishes, or leaves the machine: publishing to the website and posting
+# to Bluesky stay with the person.
+
+# What the presets observe: the open document, the selected file, and file
+# text in documents, templates, and the published site.
+[[practice.operation]]
+component = "org.akashic.pad"
+operation = "pad.document.active"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.pad"
+operation = "pad.document.text"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.fexplorer"
+operation = "fexplorer.resource.selected"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.fexplorer"
+operation = "fexplorer.preview.text"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.fexplorer"
+operation = "fexplorer.file.text"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "resource"
+bindings = ["documents", "templates", "site"]
+
+# Library's status and drafts collection: read in both presets, create
+# reviewed in Practice assist.
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.status"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.document.query"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "collection"
+bindings = ["drafts"]
+revision = "collection_domain_revision"
+digest = "request_digest"
+
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.document.read"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "collection"
+bindings = ["drafts"]
+revision = "collection_domain_revision"
+digest = "request_digest"
+
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.document.create"
+effects = ["mutate", "persist"]
+presets = ["practice-assist"]
+
+[[practice.operation.scope]]
+key = "collection"
+bindings = ["drafts"]
+
+# Opening a document or template in Pad, or revealing a file in File
+# Explorer, reviewed in Practice assist.
+[[practice.operation]]
+component = "org.akashic.pad"
+operation = "pad.document.open"
+effects = ["navigate"]
+presets = ["practice-assist"]
+
+[[practice.operation.scope]]
+key = "resource"
+bindings = ["documents", "templates"]
+
+[[practice.operation]]
+component = "org.akashic.fexplorer"
+operation = "fexplorer.resource.reveal"
+effects = ["navigate"]
+presets = ["practice-assist"]
+
+[[practice.operation.scope]]
+key = "resource"
+bindings = ["documents", "templates", "site"]
+
+# Pure sandbox computation for the preset that does changes.
+[[practice.operation]]
+component = "org.akashic.sandbox"
+operation = "org.akashic.sandbox/test"
+effects = ["observe"]
+presets = ["practice-assist"]
+scope = "any"
+
+# Services Desk lends beyond the component they belong to: the resource
+# owner directory to Library and Pad; the Bluesky account and Desk's web
+# listener to Streams.
+[[practice.lend]]
+service = "org.akashic.runtime.resource-owners"
+component = "org.akashic.library.applet"
+
+[[practice.lend]]
+service = "org.akashic.runtime.resource-owners"
+component = "org.akashic.pad"
+
+[[practice.lend]]
+service = "org.akashic.atproto.account"
+component = "org.akashic.streams"
+
+[[practice.lend]]
+service = "org.akashic.web.listener"
+component = "org.akashic.streams"
+
+# The one component that may publish each resource owner.
+[[practice.publisher]]
+owner = "org.akashic.library"
+component = "org.akashic.library.applet"
+
+# Who writes bound places unless a binding names its own: Pad and File
+# Explorer.
+[practice.places]
+writers = ["org.akashic.pad", "org.akashic.fexplorer"]
+
+# The person's documents, starting with the guide and sample drafts.
+[[practice.binding]]
+name = "documents"
+label = "Documents"
+volume = "user"
+folder = "/documents"
+access = "writable"
+roles = ["documents"]
+
+# Plain HTML templates edited in Pad and read by Streams when publishing.
+[[practice.binding]]
+name = "templates"
+label = "Templates"
+volume = "user"
+folder = "/templates"
+access = "writable"
+roles = ["templates"]
+writers = ["org.akashic.pad", "org.akashic.fexplorer"]
+readers = ["org.akashic.streams"]
+
+# The published static website: Streams writes pages and feeds here and
+# serves them read-only over Desk's web listener; File Explorer and Pad
+# read the published files.
+[[practice.binding]]
+name = "site"
+label = "Website"
+volume = "user"
+folder = "/site"
+access = "writable"
+roles = ["site"]
+writers = ["org.akashic.streams"]
+readers = ["org.akashic.fexplorer", "org.akashic.pad"]
+
+# The drafts collection in Library, seeded with the sample drafts from
+# /documents/sample-drafts at enrollment.
+[[practice.binding]]
+name = "drafts"
+label = "Drafts"
+owner = "org.akashic.library"
+component = "org.akashic.library.applet"
+roles = ["drafts"]
+import = "vfs://documents/sample-drafts"
+
+# Where website posts go: Streams' static-site and feed publishing
+# destination, writing into the bound site place when the person confirms
+# publication from Pad.
+[[practice.binding]]
+name = "website"
+label = "Website"
+owner = "org.akashic.streams"
+component = "org.akashic.streams"
+roles = ["destination", "website"]
+
+# Where Bluesky posts go: Streams' posting connector for the signed-in
+# Bluesky account.
+[[practice.binding]]
+name = "bluesky"
+label = "Bluesky"
+owner = "org.akashic.streams"
+component = "org.akashic.streams"
+roles = ["destination"]
+
+[agent]
+providers = ["anthropic", "openai"]
+
+[machine]
+memory-mib = 384
+cores = 1
+
+[volumes.user]
+size-mib = 64
+
+[[volumes.user.folder]]
+path = "/documents"
+from = "documents"
+
+[[volumes.user.folder]]
+path = "/site"
+from = "site"
+
+[[volumes.user.folder]]
+path = "/templates"
+from = "templates"
+
+[volumes.system]
+keep-source = false
+
+[viewer]
+cols = 160
+rows = 48
+font-size = 16
+
+[network]
+enabled = true
+
+[[network.forward]]
+guest-port = 80
+
+[desk.rich-terminal]
+safe-mode = false
+full-refresh-quiet-ms = 1000
+full-refresh-interval-ms = 5000

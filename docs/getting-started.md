@@ -45,6 +45,7 @@ your own, and whether it has been built:
 ```
 desktop  (shipped, not built)
 everyday  (shipped, not built)
+publishing  (shipped, not built)
 ```
 
 Everyday is the configuration for daily computing. Desk opens Pad, File
@@ -60,6 +61,19 @@ them. New post in Streams starts a draft in Pad, which counts its
 characters against Bluesky's limit; once you have signed in to Bluesky in
 Streams, Post in Pad shows you the exact text and the account, and the post
 goes out only when you send it.
+
+Publishing is the configuration for writing for the web. Desk opens Pad,
+Streams, File Explorer, Library (on the Drafts collection) and the Agent.
+Its Practice binds your documents, editable HTML templates, a static
+website served by the machine over a forwarded local port, a Library
+collection of drafts seeded with sample notes, and both Website and Bluesky
+destinations. The Agent may read your documents, templates, site files and
+drafts, and with the Practice assist preset it may write a draft or open a
+document after you approve it; nothing it may do publishes or leaves the
+machine. New Website Post in Streams starts a Markdown draft in Pad whose
+post step writes the HTML page, index and Atom and JSON feeds into the site
+folder and serves them live on the forwarded port; New post starts a Bluesky
+draft as in Everyday.
 
 `run desktop` builds the Desktop and starts it. The first time, the command
 fetches the machine's three parts at the commits this repository records and
