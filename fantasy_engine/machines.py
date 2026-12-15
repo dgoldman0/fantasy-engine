@@ -40,9 +40,11 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
+import zoneinfo
 
 from . import components
 from .workspace import FANTASY_ENGINE_ROOT
@@ -489,15 +491,258 @@ def web_address(host_port: int) -> str:
     return f"http://{FORWARD_HOST}:{host_port}/"
 
 
-def write_settings(machine: Machine, source: Trees, host_port: int, *,
-                   scratch: Path | None = None) -> None:
-    """Have the image tool write MACHINE's settings volume with its web
-    listener open for requests naming 127.0.0.1:HOST_PORT, as the run that
-    forwards that port needs before the machine starts."""
+_TZ_STRING_MAX = 128
+_TZ_NAME_MAX = 16
 
-    result = _tool(source, "settings", str(machine.configuration),
-                   str(machine.folder / IMAGE_NAME), "--host-port", str(host_port),
-                   capture=True, scratch=scratch)
+
+def _tz_digits(text: str, pos: int, max_digits: int) -> tuple[int, int, int]:
+    value = 0
+    count = 0
+    n = len(text)
+    while pos < n and count < max_digits and "0" <= text[pos] <= "9":
+        value = value * 10 + (ord(text[pos]) - 48)
+        count += 1
+        pos += 1
+    return value, count, pos
+
+
+def _tz_clock(text: str, pos: int, hour_digits: int, max_hour: int) -> int | None:
+    hours, count, pos = _tz_digits(text, pos, hour_digits)
+    if count == 0:
+        return None
+    seconds = hours * 3600
+    if pos < len(text) and text[pos] == ":":
+        minutes, mcount, pos = _tz_digits(text, pos + 1, 2)
+        if mcount != 2 or minutes >= 60:
+            return None
+        seconds += minutes * 60
+        if pos < len(text) and text[pos] == ":":
+            secs, scount, pos = _tz_digits(text, pos + 1, 2)
+            if scount != 2 or secs >= 60:
+                return None
+            seconds += secs
+    if seconds > max_hour * 3600:
+        return None
+    return pos
+
+
+def _tz_signed_clock(text: str, pos: int, hour_digits: int, max_hour: int) -> int | None:
+    if pos < len(text) and text[pos] in "+-":
+        pos += 1
+    return _tz_clock(text, pos, hour_digits, max_hour)
+
+
+def _tz_name(text: str, pos: int) -> int | None:
+    n = len(text)
+    if pos >= n:
+        return None
+    if text[pos] == "<":
+        pos += 1
+        start = pos
+        while pos < n and (
+            ("A" <= text[pos] <= "Z")
+            or ("a" <= text[pos] <= "z")
+            or ("0" <= text[pos] <= "9")
+            or text[pos] in "+-"
+        ):
+            pos += 1
+        length = pos - start
+        if not (3 <= length <= _TZ_NAME_MAX) or pos >= n or text[pos] != ">":
+            return None
+        return pos + 1
+    start = pos
+    while pos < n and (("A" <= text[pos] <= "Z") or ("a" <= text[pos] <= "z")):
+        pos += 1
+    length = pos - start
+    if not (3 <= length <= _TZ_NAME_MAX):
+        return None
+    return pos
+
+
+def _tz_date(text: str, pos: int) -> int | None:
+    n = len(text)
+    if pos >= n:
+        return None
+    if text[pos] == "J":
+        day, count, pos = _tz_digits(text, pos + 1, 3)
+        if count == 0 or not (1 <= day <= 365):
+            return None
+    elif text[pos] == "M":
+        month, count, pos = _tz_digits(text, pos + 1, 2)
+        if count == 0 or not (1 <= month <= 12) or pos >= n or text[pos] != ".":
+            return None
+        week, count, pos = _tz_digits(text, pos + 1, 1)
+        if count == 0 or not (1 <= week <= 5) or pos >= n or text[pos] != ".":
+            return None
+        wday, count, pos = _tz_digits(text, pos + 1, 1)
+        if count == 0 or not (0 <= wday <= 6):
+            return None
+    else:
+        day, count, pos = _tz_digits(text, pos, 3)
+        if count == 0 or not (0 <= day <= 365):
+            return None
+    if pos < n and text[pos] == "/":
+        pos = _tz_signed_clock(text, pos + 1, 3, 167)
+        if pos is None:
+            return None
+    return pos
+
+
+def _is_posix_tz(text: str) -> bool:
+    if not isinstance(text, str) or not (1 <= len(text) <= _TZ_STRING_MAX):
+        return False
+    if not text.isascii():
+        return False
+    pos = _tz_name(text, 0)
+    if pos is None:
+        return False
+    pos = _tz_signed_clock(text, pos, 2, 24)
+    if pos is None:
+        return False
+    if pos == len(text):
+        return True
+    pos = _tz_name(text, pos)
+    if pos is None:
+        return False
+    if pos < len(text) and text[pos] != ",":
+        pos = _tz_signed_clock(text, pos, 2, 24)
+        if pos is None:
+            return False
+    if pos >= len(text) or text[pos] != ",":
+        return False
+    pos = _tz_date(text, pos + 1)
+    if pos is None or pos >= len(text) or text[pos] != ",":
+        return False
+    pos = _tz_date(text, pos + 1)
+    return pos == len(text)
+
+
+def _tzif_footer(path: Path) -> str | None:
+    """The POSIX TZ rule string in the footer of a TZif v2+ file, or None."""
+
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    if len(data) < 44 or data[:4] != b"TZif" or data[4:5] not in (b"2", b"3", b"4"):
+        return None
+    if not data.endswith(b"\n"):
+        return None
+    parts = data[:-1].rsplit(b"\n", 1)
+    if len(parts) < 2:
+        return None
+    try:
+        footer = parts[-1].decode("ascii")
+    except UnicodeDecodeError:
+        return None
+    return footer if _is_posix_tz(footer) else None
+
+
+def _zoneinfo_footer(name: str, tzpath: Sequence[Path]) -> str | None:
+    """Read the TZif footer for a zone file path or IANA name."""
+
+    if not name:
+        return None
+    candidate = Path(name)
+    if candidate.is_absolute():
+        return _tzif_footer(candidate)
+    if ".." in candidate.parts:
+        return None
+    for root in tzpath:
+        found = _tzif_footer(root / candidate)
+        if found is not None:
+            return found
+    return None
+
+
+def _fixed_offset_tz(offset_seconds: int | None = None) -> str:
+    """A valid POSIX TZ string for the host's current fixed UTC offset."""
+
+    if offset_seconds is None:
+        delta = datetime.now().astimezone().utcoffset()
+        offset_seconds = 0 if delta is None else int(round(delta.total_seconds()))
+    if offset_seconds == 0 or abs(offset_seconds) > 24 * 3600:
+        return "UTC0"
+    east = offset_seconds > 0
+    mag = abs(offset_seconds)
+    hours, rem = divmod(mag, 3600)
+    minutes, seconds = divmod(rem, 60)
+    name_sign = "+" if east else "-"
+    off_sign = "-" if east else ""
+    if seconds:
+        name = f"{name_sign}{hours:02d}{minutes:02d}{seconds:02d}"
+        off = f"{off_sign}{hours}:{minutes:02d}:{seconds:02d}"
+    elif minutes:
+        name = f"{name_sign}{hours:02d}{minutes:02d}"
+        off = f"{off_sign}{hours}:{minutes:02d}"
+    else:
+        name = f"{name_sign}{hours:02d}"
+        off = f"{off_sign}{hours}"
+    return f"<{name}>{off}"
+
+
+def host_time_zone(
+    *,
+    environ: Mapping[str, str] | None = None,
+    localtime: Path = Path("/etc/localtime"),
+    tzpath: Sequence[Path] | None = None,
+) -> str:
+    """The host computer's local time zone as a POSIX TZ rule string.
+
+    Respects TZ (empty for UTC0, a direct POSIX TZ string, or a :name /
+    IANA zoneinfo entry), then reads the RFC 8536 footer of /etc/localtime,
+    and falls back to a fixed-offset POSIX TZ string when no TZif rule is
+    available."""
+
+    env = os.environ if environ is None else environ
+    roots: list[Path] = []
+    tzdir = env.get("TZDIR")
+    if tzdir:
+        roots.append(Path(tzdir))
+    if tzpath is not None:
+        roots.extend(Path(p) for p in tzpath)
+    else:
+        roots.extend(Path(p) for p in zoneinfo.TZPATH)
+        default_dir = Path("/usr/share/zoneinfo")
+        if default_dir not in roots:
+            roots.append(default_dir)
+
+    tz = env.get("TZ")
+    if tz is not None:
+        if tz == "":
+            return "UTC0"
+        if tz.startswith(":"):
+            found = _zoneinfo_footer(tz[1:], roots)
+            if found is not None:
+                return found
+        elif _is_posix_tz(tz):
+            return tz
+        else:
+            found = _zoneinfo_footer(tz, roots)
+            if found is not None:
+                return found
+        return _fixed_offset_tz()
+
+    found = _tzif_footer(localtime)
+    if found is not None:
+        return found
+    return _fixed_offset_tz()
+
+
+def write_settings(machine: Machine, source: Trees, host_port: int | None = None, *,
+                   time_zone: str | None = None,
+                   scratch: Path | None = None) -> None:
+    """Have the image tool write MACHINE's settings volume before a run:
+    with HOST_PORT when the run forwards a web listener port, and with
+    TIME_ZONE to seed the host's local time zone unless the configuration
+    pins one."""
+
+    args = ["settings", str(machine.configuration), str(machine.folder / IMAGE_NAME)]
+    if host_port is not None:
+        args += ["--host-port", str(host_port)]
+    if time_zone is not None:
+        args += ["--time-zone", time_zone]
+    result = _tool(source, *args, capture=True, scratch=scratch)
     if result.returncode != 0:
         raise MachineError(f"the image tool could not write {machine.name}'s settings: "
                            + result.stderr.strip().removeprefix("error: "))
@@ -548,7 +793,9 @@ def run(machine: Machine, source: Trees, *, data_dir: Path | str | None = None,
         host_port = None
         if (built.get("network") or {}).get("forward_port"):
             host_port = forward_port(machine, log=log)
-            write_settings(machine, source, host_port, scratch=temporary)
+        if host_port is not None or (built.get("storage") or {}).get("settings"):
+            write_settings(machine, source, host_port,
+                           time_zone=host_time_zone(), scratch=temporary)
         children = environment(source, temporary)
         server = subprocess.Popen(server_command(machine, source, built, socket_path,
                                                  debug_access=debug_access,

@@ -564,9 +564,20 @@ def test_a_run_writes_nothing_outside_the_configurations_folder(tmp_path, monkey
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
     monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
     monkeypatch.setattr(machines, "stale", lambda machine, source, journey=False: None)
+    monkeypatch.setattr(machines, "host_time_zone", lambda: "EST5EDT,M3.2.0,M11.1.0")
+    tools = []
+
+    def tool(source, *arguments, capture=False, scratch=None):
+        tools.append((arguments, scratch))
+        return subprocess.CompletedProcess(arguments, 0, "", "")
+
+    monkeypatch.setattr(machines, "_tool", tool)
 
     assert machines.run(machine, trees, data_dir=tmp_path / "data",
                         log=lambda message: None) == 0
+    assert tools == [(("settings", str(machine.configuration), str(folder / machines.IMAGE_NAME),
+                       "--time-zone", "EST5EDT,M3.2.0,M11.1.0"),
+                      folder / machines.SCRATCH_NAME)]
     for name in ("server", "viewer"):
         seen = json.loads((record / f"{name}.json").read_text())
         assert Path(seen["temporary"]).parent == folder / machines.SCRATCH_NAME, name
@@ -615,6 +626,7 @@ def test_a_run_that_forwards_writes_the_address_and_prints_it(tmp_path, monkeypa
     request.addfinalizer(lambda: shutil.rmtree(runtime, ignore_errors=True))
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
     monkeypatch.setattr(machines, "stale", lambda machine, source, journey=False: None)
+    monkeypatch.setattr(machines, "host_time_zone", lambda: "EST5EDT,M3.2.0,M11.1.0")
     tools = []
 
     def tool(source, *arguments, capture=False, scratch=None):
@@ -626,7 +638,7 @@ def test_a_run_that_forwards_writes_the_address_and_prints_it(tmp_path, monkeypa
     assert machines.run(machine, trees, data_dir=tmp_path / "data", log=said.append) == 0
     port = json.loads((folder / machines.FORWARD_NAME).read_text())["host_port"]
     assert tools == [("settings", str(machine.configuration), str(folder / machines.IMAGE_NAME),
-                      "--host-port", str(port))]
+                      "--host-port", str(port), "--time-zone", "EST5EDT,M3.2.0,M11.1.0")]
     served = json.loads((record / "server.json").read_text())
     assert served[served.index("--forward") + 1] == f"{port}:80"
     assert said == [f"mine's web listener is at http://127.0.0.1:{port}/"]
@@ -641,6 +653,63 @@ def test_a_run_that_forwards_writes_the_address_and_prints_it(tmp_path, monkeypa
     with pytest.raises(machines.MachineError, match="could not write mine's settings: no room"):
         machines.run(machine, trees, data_dir=tmp_path / "data", log=said.append)
     assert not (record / "server.json").exists()
+
+
+def _tzif_v2(footer: str) -> bytes:
+    header = b"TZif2" + bytes(39)
+    return header + header + b"\n" + footer.encode("ascii") + b"\n"
+
+
+def test_host_time_zone_reads_tz_and_localtime_and_falls_back(tmp_path):
+    """host_time_zone reads TZ (empty, direct POSIX TZ, or zoneinfo file),
+    then /etc/localtime's TZif v2+ footer, and falls back cleanly to a fixed
+    offset POSIX TZ string when no TZif rule is present."""
+    tzdir = tmp_path / "zoneinfo"
+    (tzdir / "America").mkdir(parents=True)
+    (tzdir / "America" / "New_York").write_bytes(_tzif_v2("EST5EDT,M3.2.0,M11.1.0"))
+    (tzdir / "UTC").write_bytes(_tzif_v2("UTC0"))
+    localtime = tmp_path / "localtime"
+    localtime.write_bytes(_tzif_v2("CET-1CEST,M3.5.0,M10.5.0/3"))
+
+    # TZ unset reads /etc/localtime footer.
+    assert machines.host_time_zone(
+        environ={}, localtime=localtime, tzpath=(tzdir,)
+    ) == "CET-1CEST,M3.5.0,M10.5.0/3"
+    # TZ="" means UTC0.
+    assert machines.host_time_zone(
+        environ={"TZ": ""}, localtime=localtime, tzpath=(tzdir,)
+    ) == "UTC0"
+    # Direct POSIX TZ passes through unchanged.
+    assert machines.host_time_zone(
+        environ={"TZ": "<+0530>-5:30"}, localtime=localtime, tzpath=(tzdir,)
+    ) == "<+0530>-5:30"
+    # Colon-prefixed and bare IANA names look up TZif footers.
+    assert machines.host_time_zone(
+        environ={"TZ": ":America/New_York"}, localtime=localtime, tzpath=(tzdir,)
+    ) == "EST5EDT,M3.2.0,M11.1.0"
+    assert machines.host_time_zone(
+        environ={"TZ": "America/New_York"}, localtime=localtime, tzpath=(tzdir,)
+    ) == "EST5EDT,M3.2.0,M11.1.0"
+    assert machines.host_time_zone(
+        environ={"TZ": "UTC"}, localtime=localtime, tzpath=(tzdir,)
+    ) == "UTC0"
+    # TZif v1 or missing localtime falls back to a valid fixed-offset POSIX TZ.
+    v1 = tmp_path / "v1"
+    v1.write_bytes(b"TZif\x00" + bytes(39))
+    fallback = machines.host_time_zone(environ={}, localtime=v1, tzpath=())
+    assert machines._is_posix_tz(fallback)
+    missing = machines.host_time_zone(environ={}, localtime=tmp_path / "missing", tzpath=())
+    assert machines._is_posix_tz(missing)
+
+    # Fixed-offset formatting covers UTC, west, east, half-hours, and seconds.
+    assert machines._fixed_offset_tz(0) == "UTC0"
+    assert machines._fixed_offset_tz(-5 * 3600) == "<-05>5"
+    assert machines._fixed_offset_tz(9 * 3600) == "<+09>-9"
+    assert machines._fixed_offset_tz(5 * 3600 + 30 * 60) == "<+0530>-5:30"
+    assert machines._fixed_offset_tz(-(30 * 60)) == "<-0030>0:30"
+    assert machines._fixed_offset_tz(3 * 3600 + 15 * 60 + 7) == "<+031507>-3:15:07"
+    for secs in (0, -5 * 3600, 9 * 3600, 5 * 3600 + 30 * 60, -1800, 3 * 3600 + 907):
+        assert machines._is_posix_tz(machines._fixed_offset_tz(secs))
 
 
 def test_a_configuration_another_command_holds_is_refused(tmp_path, capsys):
