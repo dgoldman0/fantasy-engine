@@ -5,7 +5,9 @@
 # Library's Drafts collection (seeded with sample drafts), the Website
 # publishing destination, and the Bluesky posting destination.  The Agent
 # may read drafts, templates, and the published site, and may draft new
-# posts into Drafts once approved; it can never post or publish.
+# posts into Drafts once approved; the announce script follows finished
+# deliveries to Website and writes a Bluesky-sized draft into Drafts for
+# the person to review and post.  Neither can post or publish.
 # Akashic's image tool reads this file (python3 -m toolchain.image);
 # docs/image/configuration.md in Akashic says what each table means.
 
@@ -40,7 +42,8 @@ component = "org.akashic.agent"
 
 # The residents Desk runs before any lens, in order.  The Agent comes
 # first; Library's resident holds Library's store and answers Library's
-# operations whether or not a Library lens is open.
+# operations whether or not a Library lens is open; the script runner
+# follows approved Practice scripts' change feeds.
 [[practice.resident]]
 component = "org.akashic.agent"
 roles = ["notice", "status", "prompt", "focus"]
@@ -48,6 +51,10 @@ roles = ["notice", "status", "prompt", "focus"]
 [[practice.resident]]
 component = "org.akashic.library.applet"
 roles = []
+
+[[practice.resident]]
+component = "org.akashic.practice.scripts"
+roles = ["notice"]
 
 # The Agent's presets, each under the Agent's selector for it.
 [[practice.preset]]
@@ -139,15 +146,23 @@ presets = ["practice-read", "practice-assist"]
 key = "resource"
 bindings = ["documents", "templates", "site"]
 
-# Library's status and drafts collection: read in both presets, create
-# reviewed in Practice assist.
+# Streams' finished-delivery change feed over Website, followed by the
+# announce script; never granted to the Agent.  The script's four rows
+# appear in policy order (0: streams.delivery.query, 1: library.document.read,
+# 2: library.status, 3: library.document.create).
 [[practice.operation]]
-component = "org.akashic.library.applet"
-operation = "library.status"
+component = "org.akashic.streams"
+operation = "streams.delivery.query"
 effects = ["observe"]
-presets = ["practice-read", "practice-assist"]
-scope = "any"
+scripts = ["announce"]
 
+[[practice.operation.scope]]
+key = "connector"
+bindings = ["website"]
+
+# Library's drafts collection and status: read in both presets (and by
+# announce), create reviewed in Practice assist (and committed by announce
+# within its approved permission).
 [[practice.operation]]
 component = "org.akashic.library.applet"
 operation = "library.document.query"
@@ -165,6 +180,7 @@ component = "org.akashic.library.applet"
 operation = "library.document.read"
 effects = ["observe"]
 presets = ["practice-read", "practice-assist"]
+scripts = ["announce"]
 
 [[practice.operation.scope]]
 key = "collection"
@@ -174,9 +190,18 @@ digest = "request_digest"
 
 [[practice.operation]]
 component = "org.akashic.library.applet"
+operation = "library.status"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scripts = ["announce"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.library.applet"
 operation = "library.document.create"
 effects = ["mutate", "persist"]
 presets = ["practice-assist"]
+scripts = ["announce"]
 
 [[practice.operation.scope]]
 key = "collection"
@@ -212,9 +237,31 @@ effects = ["observe"]
 presets = ["practice-assist"]
 scope = "any"
 
+# A Practice script that follows finished deliveries to Website and writes
+# a Bluesky-sized plain-text draft into Drafts for the person to review
+# and post.  It never posts, publishes, or leaves the machine.
+[[practice.script]]
+name = "announce"
+label = "Bluesky drafts for published posts"
+engine = "native"
+code = "org.akashic.script.delivery-draft"
+steps = 6
+calls = 4
+changes = 1
+time-ms = 60000
+disclosure = 131072
+backlog = 16
+
+[[practice.script.trigger]]
+feed = "streams.delivery.query"
+component = "org.akashic.streams"
+binding = "website"
+kinds = ["delivered"]
+
 # Services Desk lends beyond the component they belong to: the resource
 # owner directory to Library and Pad; the Bluesky account and Desk's web
-# listener to Streams.
+# listener to Streams; and the view of the Practice's scripts to the
+# script runner.
 [[practice.lend]]
 service = "org.akashic.runtime.resource-owners"
 component = "org.akashic.library.applet"
@@ -230,6 +277,18 @@ component = "org.akashic.streams"
 [[practice.lend]]
 service = "org.akashic.web.listener"
 component = "org.akashic.streams"
+
+[[practice.lend]]
+service = "org.akashic.practice.scripts-view"
+component = "org.akashic.practice.scripts"
+
+# Scheduled dispatch for the script runner.
+[practice.dispatch]
+sources = ["org.akashic.practice.scripts"]
+
+[[practice.dispatch.handler]]
+action = "practice.script.run"
+component = "org.akashic.practice.scripts"
 
 # The one component that may publish each resource owner.
 [[practice.publisher]]

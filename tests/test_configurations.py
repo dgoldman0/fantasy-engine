@@ -74,9 +74,10 @@ def test_publishing_ships():
 
 def test_publishings_agent_may_do_nothing_that_leaves_the_machine():
     """Publishing grants the Agent read access to drafts, templates, and the
-    published site, and reviewed draft creation in Drafts, but never posting,
-    publishing, or any external/destructive effect; and it forwards the web
-    listener on guest port 80."""
+    published site, and reviewed draft creation in Drafts, and wires the
+    announce Practice script over Website's delivery feed into Drafts; neither
+    may ever post, publish, or cause an external/destructive effect.  It also
+    forwards the web listener on guest port 80."""
 
     text = (SHIPPED / "publishing" / "configuration.toml").read_text(encoding="utf-8")
     parsed = tomllib.loads(text)
@@ -86,6 +87,38 @@ def test_publishings_agent_may_do_nothing_that_leaves_the_machine():
     for row in practice["operation"]:
         assert not any(word in row["operation"] for word in refused), row["operation"]
         assert set(row["effects"]) <= {"observe", "navigate", "mutate", "persist"}, row
+    agent_ops = [row["operation"] for row in practice["operation"] if row.get("presets")]
+    assert "streams.delivery.query" not in agent_ops
+    announce_ops = [
+        row["operation"]
+        for row in practice["operation"]
+        if "announce" in row.get("scripts", [])
+    ]
+    assert announce_ops == [
+        "streams.delivery.query",
+        "library.document.read",
+        "library.status",
+        "library.document.create",
+    ]
+    scripts = practice["script"]
+    assert len(scripts) == 1
+    announce = scripts[0]
+    assert announce["name"] == "announce"
+    assert announce["engine"] == "native"
+    assert announce["code"] == "org.akashic.script.delivery-draft"
+    assert announce["trigger"] == [{
+        "feed": "streams.delivery.query",
+        "component": "org.akashic.streams",
+        "binding": "website",
+        "kinds": ["delivered"],
+    }]
+    residents = {row["component"]: row["roles"] for row in practice["resident"]}
+    assert residents["org.akashic.practice.scripts"] == ["notice"]
+    assert practice["dispatch"]["sources"] == ["org.akashic.practice.scripts"]
+    assert practice["dispatch"]["handler"] == [{
+        "action": "practice.script.run",
+        "component": "org.akashic.practice.scripts",
+    }]
     bindings = {binding["name"] for binding in practice["binding"]}
     assert bindings == {"documents", "templates", "site", "drafts", "website", "bluesky"}
     assert parsed["network"]["enabled"] is True
@@ -93,6 +126,7 @@ def test_publishings_agent_may_do_nothing_that_leaves_the_machine():
     lent = {(row["service"], row["component"]) for row in practice["lend"]}
     assert ("org.akashic.web.listener", "org.akashic.streams") in lent
     assert ("org.akashic.atproto.account", "org.akashic.streams") in lent
+    assert ("org.akashic.practice.scripts-view", "org.akashic.practice.scripts") in lent
 
 
 def test_a_configuration_lists_once_its_file_is_there(tmp_path):
