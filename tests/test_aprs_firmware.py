@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Run the KDOS packet station and its recorder on one emulated MP64 CPU."""
 import hashlib
 import json

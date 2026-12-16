@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 # The component commits Fantasy Engine is built from (PLAN.md decision 12).
 #
 # Each table names a component by the folder it takes in the workspace, the
@@ -10,12 +12,12 @@
 
 [megapad]
 repository = "https://github.com/dgoldman0/megapad.git"
-commit = "d42be6321bd99f9569d8c4b9acbf26b632c7a5b5"
+commit = "30ff5853a7fd27d4255ccb49737bf9e692e0b5a3"
 
 [akashic]
 repository = "https://github.com/dgoldman0/akashic.git"
-commit = "26c9ac864349d6dbb68be8deef5f10e6bd6faca9"
+commit = "ce5235500832e64390209b0969aa964f96286ae5"
 
 [lm1]
 repository = "https://github.com/dgoldman0/lisp-machine-LM1.git"
-commit = "02ac83298a1582136a22bdb2d019cb068e2124ca"
+commit = "865fd7592453a5689856cd0fb6b3059a330b7ede"

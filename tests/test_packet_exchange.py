@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Station qualification through the ordinary queue, codec and audio interfaces."""
 
 import json

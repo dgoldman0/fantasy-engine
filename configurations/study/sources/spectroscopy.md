@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 Daniel Goldman -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 <!-- Source: https://imagine.gsfc.nasa.gov/science/toolbox/spectra1.html -->
 <!-- Author/Agency: HEASARC, Astrophysics Science Division, NASA Goddard Space Flight Center -->
 <!-- License: U.S. Government Work, Public Domain (17 U.S.C. 105) -->

@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 Daniel Goldman -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Plan for the first release
 
 This repository is the home of the first release of the fantasy-computing
@@ -714,7 +716,7 @@ tracking in favour of building it from `bios.asm` via `make bios.rom`
 (`asm.py bios.asm bios.rom`). Python `>=3.13` (CPython 3.13) is now stated
 uniformly across all four repositories, including `lm1/emu/pyproject.toml`.
 
-**1g. Licences and notices** (Decided).
+**1g. Licences and notices** (Decided; done 2026-12-16).
 
 1. Each repository gets the Apache-2.0 and CC BY 4.0 texts, following the
    REUSE specification: an SPDX licence and copyright line in every file
@@ -734,7 +736,18 @@ uniformly across all four repositories, including `lm1/emu/pyproject.toml`.
 6. MegaPad's README states that earlier versions remain CC0, and LM1's MIT
    metadata line is replaced.
 
-Done when `reuse lint` passes in every repository.
+Done on 2026-12-16: all four repositories carry `LICENSES/`, `REUSE.toml`,
+per-file SPDX headers across first-party source (`Apache-2.0`) and
+documentation (`CC-BY-4.0`) files, and `test_reuse` (`lm1:reuse` in LM1)
+wired into their test suites; `megapad/cdp1802.pdf` is removed from the tree
+with a public link to RCA MPM-201B in `megapad/README.md`; both Unicode table
+generators emit `Apache-2.0 AND Unicode-3.0` with the Unicode copyright and
+permission notice; `Roboto-LICENSE.txt` and `DejaVu-LICENSE.txt` sit beside
+the fonts in `akashic/assets/fonts/`; `megapad/README.md` preserves CC0 for
+earlier versions and `lm1/emu/pyproject.toml` replaces `MIT` with
+`Apache-2.0`. `reuse lint` passes across all four repositories with zero
+errors (116/116 in Fantasy Engine, 295/295 in LM1, 1,051/1,051 in MegaPad,
+and 18,236/18,236 in Akashic).
 
 **1h. Test selection** (Decided). Decision 36's selection is built first
 among the release's parts, since every later part's testing goes through

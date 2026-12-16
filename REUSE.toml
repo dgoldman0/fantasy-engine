@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
+
+version = 1
+
+[[annotations]]
+path = [".gitignore"]
+SPDX-FileCopyrightText = "2026 Daniel Goldman"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+    "configurations/publishing/documents/**",
+    "configurations/study/notes/**",
+    "configurations/study/sources/LICENSES.md",
+]
+SPDX-FileCopyrightText = "2026 Daniel Goldman"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = [
+    "configurations/publishing/site/**",
+    "configurations/publishing/templates/**",
+]
+SPDX-FileCopyrightText = "2026 Daniel Goldman"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+    "configurations/study/sources/*.pdf",
+    "configurations/study/sources/*.csv",
+    "configurations/study/sources/*-*.md",
+]
+SPDX-FileCopyrightText = "NASA (U.S. Government Work, Public Domain, 17 U.S.C. 105)"
+SPDX-License-Identifier = "LicenseRef-US-Government-Public-Domain"
+
+[[annotations]]
+path = [
+    "tests/fixtures/**/*.json",
+    "tests/fixtures/**/*.pktclip",
+]
+SPDX-FileCopyrightText = "2026 Daniel Goldman"
+SPDX-License-Identifier = "Apache-2.0"

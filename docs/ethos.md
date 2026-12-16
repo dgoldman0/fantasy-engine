@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 Daniel Goldman -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # The ethos of Fantasy Engine
 
 Fantasy Engine is a computer that a person can understand from its desktop

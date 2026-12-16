@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 Daniel Goldman -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # The ext4 driver
 
 ext4 is a standard Linux disk format, the one many Linux computers keep their

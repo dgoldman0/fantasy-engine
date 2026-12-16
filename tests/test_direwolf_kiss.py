@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Check the guest serial transport against a live offline Dire Wolf TNC."""
 from radio_bench.channel import AudioCapture
 from radio_reference import Reference

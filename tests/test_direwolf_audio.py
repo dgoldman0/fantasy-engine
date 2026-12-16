@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Cross-decode independently generated audio with frame repair disabled."""
 
 from pathlib import Path

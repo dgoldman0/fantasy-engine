@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Command line for test selection.
 
     python -m fantasy_engine.testing run [PATTERN ...]   run what changed

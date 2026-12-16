@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Sustained MP64 deadlines from PCM publication through AX.25 frame dequeue."""
 
 from bisect import bisect_left

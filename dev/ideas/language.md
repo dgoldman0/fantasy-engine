@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 Daniel Goldman -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # The language
 
 Decisions 30 to 32 and 34 in [PLAN.md](../PLAN.md) settle that Leviathan

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Reopen the four archived independent radio-bench recordings on KDOS."""
 import json
 from pathlib import Path

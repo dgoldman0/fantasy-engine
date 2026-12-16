@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """The configurations this repository ships read cleanly with the image
 tool of the workspace's Akashic (python3 -m toolchain.image check), and the
 sample folders beside them hold files a volume can take."""

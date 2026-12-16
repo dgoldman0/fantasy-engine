@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Run test units, skipping those whose inputs haven't changed.
 
 For each unit the runner compares the inputs that each of its passing runs

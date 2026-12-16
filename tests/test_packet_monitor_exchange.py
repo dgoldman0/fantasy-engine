@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """A guest request, a Dire Wolf reply, and both saved recordings independently decoded."""
 from contextlib import contextmanager
 import hashlib

@@ -1,3 +1,5 @@
+\ SPDX-FileCopyrightText: 2026 Daniel Goldman
+\ SPDX-License-Identifier: Apache-2.0
 \ Time from a borrowed PCM block through dequeue of any complete AX.25 frame.
 \ The caller supplies the fixture's storage, output slots and sampling cadence.
 \ Each dequeued descriptor owns its bytes until the host verifies all the slots.

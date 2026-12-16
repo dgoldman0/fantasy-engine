@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 Daniel Goldman -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Host speed of the emulator and the simulator
 
 What a study on 2026-11-10 found still open after its quick fixes landed.

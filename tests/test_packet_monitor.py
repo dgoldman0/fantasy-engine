@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Operate the two-way packet monitor through its KDOS words and guest interfaces."""
 import hashlib
 import json

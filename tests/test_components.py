@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """The lock file, the assembly of components at their recorded commits, and
 the native builds in the assembled trees (PLAN.md Part 1b)."""
 

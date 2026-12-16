@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Transfer exact file bytes between the bench and a private KDOS RAM volume."""
 from contextlib import ExitStack, contextmanager
 

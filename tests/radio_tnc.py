@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """One offline TNC, with its serial, PCM input and PCM output under test control."""
 
 import os

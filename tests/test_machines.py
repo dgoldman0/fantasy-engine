@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Configurations as machines: finding them, their folders, the rebuild
 rule, the server and viewer they run with, the port a forward takes and
 keeps, new configurations, a build in development mode through the

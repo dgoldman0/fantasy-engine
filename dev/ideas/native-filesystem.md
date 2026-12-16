@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 Daniel Goldman -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Future Filesystem Concepts: an ext4-derived native filesystem
 
 **Status:** selected long-term architectural direction; format not yet

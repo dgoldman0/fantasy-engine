@@ -1,3 +1,5 @@
+\ SPDX-FileCopyrightText: 2026 Daniel Goldman
+\ SPDX-License-Identifier: Apache-2.0
 \ One ordinary station callback. The guest owns PCM, frame validation and delivery.
 : L-DELIVER ( -- n )
     L-STORAGE L-ROOM 0 L-RX AFSK-RX-CLOCK @ 0 L-DESC FRAME-INIT THROW

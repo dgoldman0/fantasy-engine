@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Boot a separate MegaPad and LM1 for each end of the primary exchange."""
 
 import sys

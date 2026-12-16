@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """The system's repositories, the test units in each, and how each unit runs.
 
 A unit is what the selection runs or skips as a whole, in a process of its

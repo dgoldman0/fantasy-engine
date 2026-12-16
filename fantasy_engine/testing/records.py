@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Merge the record files of one run into the inputs that decide its result.
 
 Each Python process of a run writes its own record (see

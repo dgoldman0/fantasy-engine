@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Two independent station disks exchange the bytes emitted by their KDOS serial ports."""
 import sys
 

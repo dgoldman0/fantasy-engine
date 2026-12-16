@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 Daniel Goldman -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # MegaPad and the 1802
 
 MegaPad, the chip that runs Fantasy Engine's system, is a successor in spirit

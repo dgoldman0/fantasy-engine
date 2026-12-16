@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Two headless APRS stations exchange real AX.25 frames through the guest mailboxes."""
 import sys
 

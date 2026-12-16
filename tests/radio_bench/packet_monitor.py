@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Bench glue between host files and the KDOS packet monitor.
 
 Each function moves bytes between the host and a private guest volume and

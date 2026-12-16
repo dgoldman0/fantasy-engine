@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 Daniel Goldman -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # What the first release includes
 
 Section 1 of [PLAN.md](../PLAN.md) says what the release is, and the plan

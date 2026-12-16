@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 Daniel Goldman -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # After the first release
 
 Ideas for the releases that follow 0.1.0. Nothing here is decided, except

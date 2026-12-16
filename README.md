@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 Daniel Goldman -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Fantasy Engine
 
 Fantasy Engine is a whole computer designed from scratch: two chips, the
@@ -162,8 +164,8 @@ you can install, with its four Practices, prebuilt parts, LM1 working beside
 MegaPad, and storage in ext4, so your files are kept on a disk that your PC's
 own tools can open and check. It will run on 64-bit Intel and AMD PCs under
 Linux, and under Windows through WSL2; macOS comes later. Its code, hardware
-designs included, will be licensed under Apache-2.0, and its documentation
-under CC BY 4.0.
+designs included, is licensed under Apache-2.0, and its documentation under
+CC BY 4.0.
 
 The plan for the first release, with the reasons for each decision, is public
 in [dev/PLAN.md](dev/PLAN.md). This repository holds that plan, the
@@ -255,3 +257,16 @@ the configuration file. The machine keeps your documents unencrypted, so
 anyone who holds its files can read them, and it seals the sign-ins it saves
 under a passphrase you choose. Before you keep anything of your own on a
 machine, read the guide's section on keeping its files safe.
+
+## License
+
+Code, configuration tools, and tests are licensed under the
+[Apache License 2.0](LICENSES/Apache-2.0.txt) (`Apache-2.0`).
+Documentation is licensed under
+[Creative Commons Attribution 4.0 International](LICENSES/CC-BY-4.0.txt)
+(`CC-BY-4.0`). The curated astronomy corpus in
+`configurations/study/sources/` consists of U.S. Federal Government works in
+the public domain (17 U.S.C. § 105; see
+[configurations/study/sources/LICENSES.md](configurations/study/sources/LICENSES.md)).
+See [REUSE.toml](REUSE.toml) and per-file `SPDX-License-Identifier` headers for
+exact file-level licensing.

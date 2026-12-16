@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """The components Fantasy Engine is built from (PLAN.md Part 1b).
 
 ``components.toml`` at this repository's root names each component, the

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """The fantasy-engine command (PLAN.md Part 4c).
 
     fantasy-engine list

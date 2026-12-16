@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """What this computer needs to build and run Fantasy Engine (PLAN.md Part 4d).
 
 ``fantasy-engine doctor`` checks each requirement in turn and prints one

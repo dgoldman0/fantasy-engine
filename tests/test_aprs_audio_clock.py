@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """A KDOS mailbox round trip at the private graph's actual audio cadence."""
 import shutil
 import sys

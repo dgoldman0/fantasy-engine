@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """fantasy-engine doctor: each requirement reported as found, missing with
 what to do, or as advice, and a bare computer reported in full."""
 

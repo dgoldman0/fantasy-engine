@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Test selection across the system's repositories (decision 36, Part 1h).
 
 A test unit runs again only when something it read has changed.  The

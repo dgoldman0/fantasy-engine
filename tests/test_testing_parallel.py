@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Units running at once: the memory budget, the units that run alone or
 hold a resource exclusively, the order, stopping, and running again alone."""
 

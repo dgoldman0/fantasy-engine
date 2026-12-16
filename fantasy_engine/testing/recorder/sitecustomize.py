@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Record what this Python process reads, so tests can be selected by it.
 
 Test selection (``fantasy_engine.testing``) puts this directory first on

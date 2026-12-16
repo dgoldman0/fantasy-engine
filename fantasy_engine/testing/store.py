@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """The record of test runs, and digests of the inputs they read.
 
 One SQLite file holds every run's metadata, the passes of each unit that

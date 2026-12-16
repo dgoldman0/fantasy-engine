@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Connect host test fixtures to the Akashic guest monitor and inspect its output."""
 
 from contextlib import ExitStack, contextmanager

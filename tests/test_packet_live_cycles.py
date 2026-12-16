@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """MP64 cycles for capture, publication and delivery at two matched receiver states."""
 
 import re

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Wire two managed MegaPad playback devices to independent virtual captures."""
 from contextlib import ExitStack, contextmanager
 import os

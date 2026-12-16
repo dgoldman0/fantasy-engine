@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Clocked, receive-only station qualification on an isolated PipeWire graph."""
 
 from contextlib import contextmanager, ExitStack

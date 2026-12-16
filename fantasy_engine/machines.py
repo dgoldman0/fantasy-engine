@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Configurations as machines a person builds and runs (PLAN.md Part 4c).
 
 A configuration is a TOML file that Akashic's image tool reads.  This

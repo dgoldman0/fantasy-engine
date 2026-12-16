@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 Daniel Goldman -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Part 4 plan: building and running configurations
 
 This document stages release Part 4 of [PLAN.md](PLAN.md): one command that

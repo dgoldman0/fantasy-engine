@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
 """Where this repository and the workspace around it sit.
 
 The workspace is the folder that holds this repository beside MegaPad's,
