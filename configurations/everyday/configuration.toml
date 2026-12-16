@@ -62,7 +62,7 @@ component = "org.akashic.library.applet"
 roles = []
 
 # The Agent's presets, each under the Agent's selector for it.  Every one
-# keeps twelve history items in 4096 bytes and ten minutes, and sets no
+# keeps twelve history items in 16384 bytes and ten minutes, and sets no
 # memory or token budget of its own ("any"): nothing meters memory yet,
 # and a turn's output may take what the provider allows.  Every number is
 # written out; a time, memory or token budget is a positive number or
@@ -75,7 +75,7 @@ flags = ["chat-history"]
 effects = []
 disposition = "read-only"
 history-items = 12
-history-bytes = 4096
+history-bytes = 16384
 time-ms = 600000
 memory = "any"
 tokens = "any"
@@ -90,7 +90,7 @@ flags = ["chat-history", "context-observe"]
 effects = ["observe"]
 disposition = "read-only"
 history-items = 12
-history-bytes = 4096
+history-bytes = 16384
 time-ms = 600000
 memory = "any"
 tokens = "any"
@@ -105,11 +105,11 @@ flags = ["chat-history", "context-observe", "review-changes"]
 effects = ["observe", "navigate", "mutate", "persist"]
 disposition = "commit"
 history-items = 12
-history-bytes = 4096
+history-bytes = 16384
 time-ms = 600000
 memory = "any"
 tokens = "any"
-tools = 8
+tools = 16
 disclosure = 49152
 
 # The operations the presets reach.  One that only observes the Agent
