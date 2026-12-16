@@ -1091,7 +1091,30 @@ microcore stacks.
 - **3b. Parallel speed.** Speculative rounds land as a separately reviewed
   optimization, with one-, two- and four-lane differential evidence, as the
   parallel simulation plan requires. They serve the simulator first
-  (Decided 2026-11-22).
+  (Decided 2026-11-22). Done on 2026-12-16 in two stages:
+  - Stage 8a, native turns (MegaPad `31662d47`): full-core and microcore
+    worker turns stay resident in C++ `CoreSlot`s across quantum yields,
+    busy spinlocks (`SPIN@`/`SPIN!`), and `IDL` sleeps, and pure-C++ MMIO
+    devices (`SysInfo` reads, `HostedMailbox`, `SpinlockBank`,
+    `ChipletWindowDevice`) run natively through `PlatformTable::try_native_read`
+    / `try_native_write` while Python-backed devices, `CLUSTER_EN` writes,
+    and faults decline cleanly to Python (`tests/simulator/test_native_turns.py`).
+  - Stage 8b, speculative parallel rounds (MegaPad `b78f00fe`): over dense
+    guest memory, `NativeProgram` runs 1-, 2-, or 4-lane GIL-released
+    speculative rounds using private 4 KiB copy-on-write `SpecPage` shadows,
+    direct `SpecDirectPath` stack windows, and ascending-order commit with
+    byte-exact merges and sequential rollback on read-after-write conflicts
+    or opaque remainders (`simulator/accel/parallel_rounds.h`,
+    `tests/simulator/test_parallel_rounds.py` covering 0/1/2/4 lanes on
+    disjoint 4-core and 12-microcore workloads, forced conflicts, sub-cell
+    merges, seeded generated multicore programs, and all 13 Stage 3 KDOS
+    multicore cases bit-for-bit against sequential Python). Simulator-only
+    speedup measured alone on dense guest memory reaches 2.04x on 4 full
+    cores (~104.1M steps, 1,587/1,587 full commits, 0 rollbacks) and 3.02x
+    on 12 microcores (~156.0M steps, 0.64 ns/step, 2,388/2,388 full commits,
+    0 rollbacks) on 4 lanes; 1-core and 4-core canonical physical Desktop
+    journeys pass in shipping form, and the full 1,096-unit closing sweep
+    passes (`20261216-063045.348-f9ff` + `20261216-093751.008-7b21`, 0 failed).
 - **3c. Attaching devices.** A general way to attach devices replaces the
   hard-coded windows, so new hardware doesn't need simulator surgery. Done
   on 2026-11-22 (MegaPad d8016c43): a device claims its windows in one
