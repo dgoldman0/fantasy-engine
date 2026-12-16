@@ -80,7 +80,7 @@ time-ms = 600000
 memory = "any"
 tokens = "any"
 tools = 0
-disclosure = 8192
+disclosure = 24576
 
 [[practice.preset]]
 selector = "practice-read"
