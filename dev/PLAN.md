@@ -1434,8 +1434,42 @@ HTML, `/feed.xml` and `/feed.json`, automatic creation of the grapheme-bounded
 Bluesky announcement draft with exact-version lineage, and posting it to
 Bluesky through Desk's review.
 
+Study's freely licensed astronomy corpus, configuration, multi-resource
+scope helper, and physical journey (P6.12 and P6.13) were done on
+2026-12-15/16 (Akashic b96c3417d, dd48ccecb, e92c49cdd, a193b2871;
+fantasy-engine 80bba6e, 77d7f14). Study ships 22 U.S. Government
+public-domain sources under `17 U.S.C. § 105` (`configurations/study/sources/`,
+with `LICENSES.md` provenance and SHA-256 inventory): NASA NSSDCA planetary
+fact sheets and CSV metrics, NASA HEASARC *Imagine the Universe!* primers,
+and four born-digital NASA NTRS PDFs verified directly through
+`PDF-DOC-READER` with zero leaks. `CFENTRY-SCOPE-UNFILLED-RESOURCES` in
+`capability-facet.f` and `tool-gateway.f` expose exact canonical URIs when
+an operation spans multiple bound collections (`corpus` and `summaries`).
+Study's 55-milestone physical journey through `fantasy-engine` passes end to
+end, covering Library's imported corpus, Pad's notes, File Explorer's PDF
+preview, Streams' astronomy feeds, C7 withheld tools, out-of-scope refusal,
+single-turn dual-source synthesis citing `[1]` and `[2, p. 2]` with exact
+lineage into `Summaries`, and clean `e2fsck`.
+
+Live HTTPS feed verification (Part 6.2) ran over real MegaPad slirp + KDOS
+TLS 1.3 + `web-roots.mpta` + `http-resource.f` + `RSS-FEED-DECODE` across
+all four shipped feeds of Everyday and Study. The check exposed that
+P-384 ECDSA chains (BBC World News via GlobalSign E46 and NASA News Releases
+via Let's Encrypt YE1) took 19–27 s per signature on the native simulator
+because `FMUL-RAW` and `FMUL-ADD-RAW` exited into Python on every Montgomery
+CIOS step, exceeding `KDOSTLS-PREP-TIMEOUT-MS` (15 s) and remote handshake
+timeouts. Executing `FMUL-RAW` and `FMUL-ADD-RAW` natively in MegaPad's
+`semantic_executor.cpp` (MegaPad e38cec57) cut `ECDSA-P384-VERIFY` from
+18.923 s to 0.156 s (121x), after which all four shipped feeds passed live:
+`everyday:news` (BBC, 2.67 s, HTTP 200, 31 items), `everyday:science`
+(NASA, 4.20 s, HTTP 200, 10 items), `study:news` (ESO, 2.54 s, HTTP 200,
+10 items), and `study:missions` (ESA, 2.69 s with 301 redirect, HTTP 200,
+15 items). Live AI provider-key checks (Anthropic/OpenAI) remain for manual
+verification with a user API key.
+
 Done when each of the first four runs from the command and passes its
-journey. Investigation follows the same steps after the alpha.
+journey. Investigation follows the same steps after the alpha. (Workshop
+waits on Part 7; Study's LM1 concept map waits on Part 9f.)
 
 ### Part 7. The System Practice
 
