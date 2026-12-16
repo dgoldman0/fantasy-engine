@@ -1044,9 +1044,10 @@ One of the three leading items. Steps 3a to 3d are decided, and MegaPad's
 Goal: the native simulator runs MegaPad as the multicore machine it is, and
 loads chiplets such as LM1 as modules.
 
-Today, the hosted simulator runs one to four full cores, which take turns in
-rounds under its own scheduler, and no clusters. The emulator runs several
-full cores in lock-step on one host thread. MegaPad's `docs/parallel-multicore-simulation-plan.md`
+Today, the hosted simulator runs one to four full cores and zero to three
+four-core microcore clusters (up to 16 cores), which take turns in rounds
+under its own scheduler. The emulator runs several full cores and clusters
+in lock-step on one host thread. MegaPad's `docs/parallel-multicore-simulation-plan.md`
 and `docs/microcore-kernels-plan.md` record directions accepted on
 2026-10-27:
 
@@ -1079,7 +1080,14 @@ microcore stacks.
   7e015eaa): one to four full cores take turns in rounds of 65,536 steps, a
   test compares KDOS's multicore words on the emulator and the simulator on
   one, two and four cores, and the BIOS's three task slots run on core 0.
-  The clusters and their microcores wait for 3e and 3g.
+  The clusters and their microcores are also done (2026-12-16, Stage 7):
+  `HostedCluster` models the 1 KiB scratchpad, latched bit-8 hardware barrier,
+  cluster MPU, and arbitrated cluster CRC / SHA-256 engines; `MegaForthRuntime`
+  admits 1–4 full cores with 0–3 clusters and enforces the `KERNEL: ... ;KERNEL`
+  compile gate, direct full-core `-21` trap, and microcore fault-to-result-code
+  recovery; `tests/test_microcore_differential.py` verifies 3-way bit-for-bit
+  parity across the BIOS emulator, Python simulator, and Native simulator on
+  1-cluster (8-core) and 3-cluster (16-core) machines.
 - **3b. Parallel speed.** Speculative rounds land as a separately reviewed
   optimization, with one-, two- and four-lane differential evidence, as the
   parallel simulation plan requires. They serve the simulator first
