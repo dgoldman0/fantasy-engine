@@ -140,9 +140,9 @@ def test_a_configuration_lists_once_its_file_is_there(tmp_path):
 
 
 def test_the_sample_folders_hold_files_a_volume_can_take():
-    """Each sample file is UTF-8 text whose path holds no white space, which
-    a volume's writer refuses, and each sample draft, which Library imports
-    as a document, fits Library's bounds on a title and a text."""
+    """Each sample file has a path with no white space (which a volume's
+    writer refuses), is non-empty, and is either a PDF (%PDF- header) or
+    UTF-8 text; each sample draft fits Library's bounds on a title and text."""
 
     samples = [path for path in SHIPPED.rglob("*")
                if path.is_file() and path.name != "configuration.toml"]
@@ -150,7 +150,32 @@ def test_the_sample_folders_hold_files_a_volume_can_take():
     for path in samples:
         relative = path.relative_to(SHIPPED).as_posix()
         assert not any(character.isspace() for character in relative), relative
-        path.read_bytes().decode("utf-8")
+        data = path.read_bytes()
+        assert data, relative
+        assert len(path.name.encode("utf-8")) <= LIBRARY_TITLE_BYTES, relative
+        if path.suffix.lower() == ".pdf":
+            assert data.startswith(b"%PDF-"), relative
+            assert b"%%EOF" in data[-2048:], relative
+        else:
+            data.decode("utf-8")
         if "sample-drafts" in path.parts:
-            assert len(path.name.encode("utf-8")) <= LIBRARY_TITLE_BYTES, relative
             assert path.stat().st_size <= LIBRARY_TEXT_BYTES, relative
+
+
+def test_study_corpus_has_pdfs_and_complete_licence_manifest():
+    """Study's astronomy corpus holds 15 to 25 documents including 3 to 5
+    PDFs, and every source document is listed with its provenance in
+    LICENSES.md."""
+
+    sources = SHIPPED / "study" / "sources"
+    manifest = sources / "LICENSES.md"
+    assert manifest.is_file()
+    manifest_text = manifest.read_text(encoding="utf-8")
+    files = sorted(path for path in sources.iterdir() if path.is_file())
+    assert 15 <= len(files) <= 25
+    pdfs = [path for path in files if path.suffix.lower() == ".pdf"]
+    assert 3 <= len(pdfs) <= 5
+    for path in files:
+        if path == manifest:
+            continue
+        assert f"`{path.name}`" in manifest_text, path.name
