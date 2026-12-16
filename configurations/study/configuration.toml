@@ -1,0 +1,392 @@
+# Study: a Practice around one subject — astronomy and the solar system.
+# Desk opens Library (on The solar system corpus), Pad, and the Agent in
+# tiles, and offers File Explorer, Streams, Grid, and Daybook on its
+# launcher.  The Practice binds the person's notes, the freely licensed
+# astronomy sources folder (with NASA fact sheets, primers, and PDFs), the
+# sealed corpus collection imported from Sources, a separate Summaries
+# collection for the Agent's reviewed summaries with exact-version lineage,
+# and two public astronomy feeds.  Akashic's image tool reads this file
+# (python3 -m toolchain.image); docs/image/configuration.md in Akashic says
+# what each table means.
+
+[configuration]
+format = 1
+title = "Study"
+description = "One subject: freely licensed astronomy sources and PDFs in Library, space-science feeds, notes, and an Agent that summarizes with citations."
+
+[practice]
+# The component the Practice names as its agent principal: Desk lends
+# its authority service to it alone.
+agent = "org.akashic.agent"
+
+# The lenses Desk opens in tiles when the Practice starts, in order, by
+# their applets' components.  Library opens on the corpus collection,
+# however it is opened (at activation or from the launcher).
+[[practice.entry]]
+component = "org.akashic.library.applet"
+binding = "corpus"
+
+[[practice.entry]]
+component = "org.akashic.pad"
+
+[[practice.entry]]
+component = "org.akashic.agent"
+
+# The lenses Desk offers on its launcher without opening them.
+[[practice.offer]]
+component = "org.akashic.fexplorer"
+
+[[practice.offer]]
+component = "org.akashic.streams"
+
+[[practice.offer]]
+component = "org.akashic.grid"
+
+[[practice.offer]]
+component = "org.akashic.daybook"
+
+# The residents Desk runs before any lens, in order, with the shell roles
+# each may take.  The Agent's comes first, so Desk ticks its runtime and
+# dispatcher before Daybook's reminders.  Library's holds Library's store
+# and answers Library's operations even if its lens is closed.
+[[practice.resident]]
+component = "org.akashic.agent"
+roles = ["notice", "status", "prompt", "focus"]
+
+[[practice.resident]]
+component = "org.akashic.daybook"
+roles = ["notice"]
+
+[[practice.resident]]
+component = "org.akashic.library.applet"
+roles = []
+
+# The Agent's presets, each under the Agent's selector for it.  Study
+# raises the read and assist presets to 16 tool calls and 262,144 bytes of
+# disclosure (Part 6 design choice C8) so a run can query and read several
+# corpus captures and PDFs in one turn.
+[[practice.preset]]
+selector = "chat-only"
+id = "desk.chat-only"
+label = "Chat only"
+flags = ["chat-history"]
+effects = []
+disposition = "read-only"
+history-items = 12
+history-bytes = 4096
+time-ms = 600000
+memory = "any"
+tokens = "any"
+tools = 0
+disclosure = 8192
+
+[[practice.preset]]
+selector = "practice-read"
+id = "desk.practice-read"
+label = "Practice read only"
+flags = ["chat-history", "context-observe"]
+effects = ["observe"]
+disposition = "read-only"
+history-items = 12
+history-bytes = 4096
+time-ms = 600000
+memory = "any"
+tokens = "any"
+tools = 16
+disclosure = 262144
+
+[[practice.preset]]
+selector = "practice-assist"
+id = "desk.practice-assist"
+label = "Practice assist"
+flags = ["chat-history", "context-observe", "review-changes"]
+effects = ["observe", "navigate", "mutate", "persist"]
+disposition = "commit"
+history-items = 12
+history-bytes = 4096
+time-ms = 600000
+memory = "any"
+tokens = "any"
+tools = 16
+disclosure = 262144
+
+# The operations the presets reach.  Observations run directly; changes
+# wait for the person's review.  Nothing the Agent may call leaves the
+# machine, and selection-relative File Explorer reads are withheld so the
+# Agent reads only the bound notes and sources folders (design choice C7).
+
+# Library's status, and collection-scoped queries and exact reads over
+# the bound corpus and summaries collections, each filled with the
+# collection's domain revision and request seal.
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.status"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.document.query"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "collection"
+bindings = ["corpus", "summaries"]
+revision = "collection_domain_revision"
+digest = "request_digest"
+
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.document.read"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "collection"
+bindings = ["corpus", "summaries"]
+revision = "collection_domain_revision"
+digest = "request_digest"
+
+# The bound astronomy feeds in Streams, read-only.
+[[practice.operation]]
+component = "org.akashic.streams"
+operation = "streams.connector.read"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "resource"
+bindings = ["news", "missions"]
+
+[[practice.operation]]
+component = "org.akashic.streams"
+operation = "streams.connector.query"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "sources"
+bindings = ["news", "missions"]
+
+[[practice.operation]]
+component = "org.akashic.streams"
+operation = "streams.event.query"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "sources"
+bindings = ["news", "missions"]
+
+[[practice.operation]]
+component = "org.akashic.streams"
+operation = "streams.event.read"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "source"
+bindings = ["news", "missions"]
+
+# The person's open note in Pad, named files (including PDFs) within Notes
+# and Sources, and the open Grid sheet.
+[[practice.operation]]
+component = "org.akashic.pad"
+operation = "pad.document.active"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.pad"
+operation = "pad.document.text"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.fexplorer"
+operation = "fexplorer.file.text"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "resource"
+bindings = ["notes", "sources"]
+
+[[practice.operation]]
+component = "org.akashic.grid"
+operation = "grid.workbook.csv"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+# Reviewed changes in Practice assist: creating a summary document in
+# Summaries (never in the corpus) with lineage derived from cited exact
+# reads, opening a file in Notes or Sources in Pad, and pure sandbox runs.
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.document.create"
+effects = ["mutate", "persist"]
+presets = ["practice-assist"]
+
+[[practice.operation.scope]]
+key = "collection"
+bindings = ["summaries"]
+
+[[practice.operation]]
+component = "org.akashic.pad"
+operation = "pad.document.open"
+effects = ["navigate"]
+presets = ["practice-assist"]
+
+[[practice.operation.scope]]
+key = "resource"
+bindings = ["notes", "sources"]
+
+[[practice.operation]]
+component = "org.akashic.sandbox"
+operation = "org.akashic.sandbox/test"
+effects = ["observe"]
+presets = ["practice-assist"]
+scope = "any"
+
+# Services Desk lends beyond the component they belong to: the resource
+# owner directory to Library and Pad.
+[[practice.lend]]
+service = "org.akashic.runtime.resource-owners"
+component = "org.akashic.library.applet"
+
+[[practice.lend]]
+service = "org.akashic.runtime.resource-owners"
+component = "org.akashic.pad"
+
+# The one component that may publish Library's documents owner.
+[[practice.publisher]]
+owner = "org.akashic.library"
+component = "org.akashic.library.applet"
+
+# Scheduled work: Daybook hands approved Agent runs (such as reading one
+# exact corpus document) to Desk's broker, and the Agent's handler runs them.
+[practice.dispatch]
+sources = ["org.akashic.daybook"]
+
+[[practice.dispatch.handler]]
+action = "agent.run.request"
+component = "org.akashic.agent"
+
+# Default place access: Pad and File Explorer write places unless a
+# binding names its own readers and writers.
+[practice.places]
+writers = ["org.akashic.pad", "org.akashic.fexplorer"]
+
+# The person's working notes folder, taking the documents role so Pad
+# starts untitled notes here.
+[[practice.binding]]
+name = "notes"
+label = "Notes"
+volume = "user"
+folder = "/study/notes"
+access = "writable"
+roles = ["documents"]
+
+# The astronomy source files: File Explorer may add or organize papers
+# here, while Pad and Library read them.
+[[practice.binding]]
+name = "sources"
+label = "Sources"
+volume = "user"
+folder = "/study/sources"
+access = "writable"
+roles = ["sources"]
+writers = ["org.akashic.fexplorer"]
+readers = ["org.akashic.pad", "org.akashic.library.applet"]
+
+# The corpus: Library imports every file directly in Sources as a sealed
+# capture, extracting PDFs into page-labelled text linked to their origin
+# PDF files.
+[[practice.binding]]
+name = "corpus"
+label = "The solar system"
+owner = "org.akashic.library"
+component = "org.akashic.library.applet"
+roles = ["corpus"]
+import = "vfs://sources/"
+
+# Summaries: a separate Library collection where the Agent creates
+# reviewed summaries with exact-revision lineage, keeping Agent output
+# distinct from the source corpus.
+[[practice.binding]]
+name = "summaries"
+label = "Summaries"
+owner = "org.akashic.library"
+component = "org.akashic.library.applet"
+roles = ["summaries"]
+
+# Public astronomy and space-mission RSS feeds in Streams, fetched only
+# when the person refreshes them.
+[[practice.binding]]
+name = "news"
+label = "Astronomy news"
+owner = "org.akashic.streams"
+component = "org.akashic.streams"
+roles = ["feed"]
+url = "https://www.eso.org/public/news/feed/"
+
+[[practice.binding]]
+name = "missions"
+label = "Space missions"
+owner = "org.akashic.streams"
+component = "org.akashic.streams"
+roles = ["feed"]
+url = "https://www.esa.int/rssfeed/Our_Activities/Space_Science"
+
+[agent]
+# The providers the Agent offers, in this order, as the first field of its
+# run settings.  Each takes an API key the user gives in the Agent, held
+# in memory only.
+providers = ["anthropic", "openai"]
+
+[machine]
+# MegaPad's external memory, and its full cores.  One core runs all that
+# Study holds today; link suggestions (Part 9f), when they land, score on
+# a second.
+memory-mib = 384
+cores = 1
+
+[volumes.user]
+# The user's own volume: holds Sources (~745 KiB), Notes, Library's
+# captures and search index, and room for the person's own papers and
+# summaries.
+size-mib = 64
+
+[[volumes.user.folder]]
+path = "/study/sources"
+from = "sources"
+
+[[volumes.user.folder]]
+path = "/study/notes"
+from = "notes"
+
+[volumes.system]
+# Module source beside the token forms, which the Workshop will need.
+keep-source = false
+
+[viewer]
+cols = 160
+rows = 48
+font-size = 16
+
+[network]
+# The Agent's providers and Streams' astronomy feeds are on the internet.
+# Local access stays off, so the machine reaches neither this computer nor
+# the local network.
+enabled = true
+
+# Desk's system settings, written to the settings volume as system.toml.
+[desk.rich-terminal]
+safe-mode = false
+full-refresh-quiet-ms = 1000
+full-refresh-interval-ms = 5000

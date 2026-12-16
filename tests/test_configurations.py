@@ -129,6 +129,56 @@ def test_publishings_agent_may_do_nothing_that_leaves_the_machine():
     assert ("org.akashic.practice.scripts-view", "org.akashic.practice.scripts") in lent
 
 
+def test_study_ships():
+    assert SHIPPED / "study" / "configuration.toml" in CONFIGURATIONS
+
+
+def test_studys_agent_may_do_nothing_that_leaves_the_machine():
+    """Study grants the Agent read access to the bound astronomy corpus,
+    summaries, feeds, open note, and named files in Notes and Sources (with
+    selection-relative File Explorer reads withheld), and reviewed summary
+    creation in Summaries alone, with Study's C8 raised budgets (16 tools,
+    262,144 bytes disclosure)."""
+
+    text = (SHIPPED / "study" / "configuration.toml").read_text(encoding="utf-8")
+    parsed = tomllib.loads(text)
+    practice = parsed["practice"]
+    refused = ("post", "refresh", "send", "publish", "outbox", "configure", "enable",
+               "delete", "burrow")
+    ops = {row["operation"]: row for row in practice["operation"]}
+    for row in practice["operation"]:
+        assert not any(word in row["operation"] for word in refused), row["operation"]
+        assert set(row["effects"]) <= {"observe", "navigate", "mutate", "persist"}, row
+    assert "fexplorer.resource.selected" not in ops
+    assert "fexplorer.preview.text" not in ops
+    assert ops["fexplorer.file.text"]["scope"] == [{"key": "resource", "bindings": ["notes", "sources"]}]
+    assert ops["library.document.create"]["scope"] == [{"key": "collection", "bindings": ["summaries"]}]
+    for op_name in ("library.document.query", "library.document.read"):
+        assert ops[op_name]["scope"] == [{
+            "key": "collection",
+            "bindings": ["corpus", "summaries"],
+            "revision": "collection_domain_revision",
+            "digest": "request_digest",
+        }]
+    presets = {row["selector"]: row for row in practice["preset"]}
+    assert presets["practice-read"]["tools"] == 16
+    assert presets["practice-read"]["disclosure"] == 262144
+    assert presets["practice-assist"]["tools"] == 16
+    assert presets["practice-assist"]["disclosure"] == 262144
+    entries = [(row["component"], row.get("binding")) for row in practice["entry"]]
+    assert entries == [
+        ("org.akashic.library.applet", "corpus"),
+        ("org.akashic.pad", None),
+        ("org.akashic.agent", None),
+    ]
+    bindings = {binding["name"] for binding in practice["binding"]}
+    assert bindings == {"notes", "sources", "corpus", "summaries", "news", "missions"}
+    feeds = [binding for binding in practice["binding"] if "feed" in binding.get("roles", [])]
+    assert [binding["url"].startswith("https://") for binding in feeds] == [True, True]
+    assert parsed["network"]["enabled"] is True
+    assert "forward" not in parsed["network"]
+
+
 def test_a_configuration_lists_once_its_file_is_there(tmp_path):
     """A configuration's folder may hold its sample folders before its file
     is written; the command lists it only once the file is there."""
