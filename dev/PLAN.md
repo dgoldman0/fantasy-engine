@@ -1117,18 +1117,31 @@ microcore stacks.
   written in the ISA reference: how the integer operations set flags,
   SKIP passing a whole prefixed instruction, a fetch fault inside an
   instruction restarting it, and SHA.DIN and SHA.DOUT on the RTL. The
-  fifth, a microcore's interrupt table base, comes with 3g.
+  fifth, a microcore's interrupt table base (Finding 23), plus the 4 KiB
+  per-microcore boot stack/spill zones, latched bit-8 hardware barrier,
+  byte/half/word cluster scratchpad lanes, and cluster MPU parity closed on
+  2026-12-16 alongside 3g (MegaPad e4ecc439).
 - **3f. The tile engine's accumulator** (Decided 2026-11-20). The simulator
   implements the full-width TACC family with the emulator's results, and
   `TACC.STORE`'s route into a chiplet's window, since borrowed tile work
   (decision 38) runs on it. Done for one core on 2026-11-20 (MegaPad
   4b07a41c and 39e8628b), and since 2026-11-23 each full core has its own
   tile engine and accumulator.
-- **3g. Microcore kernels** (Decided 2026-11-22). Microcores run kernel
-  words, and a simulator that runs Forth semantically can run nothing else
-  on them, so a design round settles the kernel contract before clusters
-  and microcores are simulated. `docs/microcore-kernels-plan.md` holds the
-  direction.
+- **3g. Microcore kernels** (Decided 2026-11-22). Done on 2026-12-16
+  (MegaPad e4ecc439, Akashic 4df682d29). MegaPad's
+  `docs/microcore-kernel-contract.md` specifies the frozen contract: 4 KiB
+  disjoint per-microcore stack/spill zones below the full-core zones,
+  register-held data stack (`R20..R27`) with bounded spill/refill, BIOS JIT
+  microcore compiler (`KERNEL:` / `;KERNEL` / `KERNEL?`) with compile-time
+  admitted-vocabulary checks and self-protecting `"KRNLMP64"` header, host
+  dispatch and completion words (`KERNEL-RUN`, `KERNEL-WAIT`, `KERNEL-STATUS`,
+  `KERNEL-RESULT@`), cluster CRC and SHA-256 kernel primitives (`KRN-CRC-*`,
+  `KRN-SHA256-*`), and fault-to-result-code recovery (`-9`, `-10`, `-21`,
+  `-22`, `-23`). Akashic's `par.f` caps `PAR-USE-ALL` at `N-FULL` so ordinary
+  Forth combinators never dispatch to microcores. Verified across 4-core RTL
+  cluster benches (`tb_cluster` 259/259, `tb_cpu_micro` 166/166) and
+  `tests/test_microcore_kernels.py` (including 4-core and 12-core parallel
+  CRC-32C, SHA-256, and read-only pattern scans).
 
 Done when:
 
@@ -1138,14 +1151,10 @@ Done when:
 - a test chiplet module loads and exchanges messages over its link;
 - the canonical Desktop journey passes.
 
-Status on 2026-11-23: all four hold for full cores. Desk lends its sandbox
-jobs to cores 1 to 3 while core 0 keeps serving frames, as a physical
-journey through its access prompt and module inspector shows on four
-simulated cores (Akashic 94fb237b, MegaPad 4a4a3fd7), and the canonical
-Desktop journey passes on one core and on four. The comparisons with the
-emulator cover KDOS's multicore words, the BIOS's task slots and a
-chiplet port numbered above 7. What remains is the clusters and their
-microcores (3e, 3g and the second half of 3a) and parallel rounds (3b).
+Status on 2026-12-16: full cores, Part 3e, and Part 3g are complete (MegaPad
+e4ecc439, Akashic 4df682d29). What remains is the clusters and microcore
+kernels in the hosted simulator (Stage 7, second half of 3a) and native turns
+plus speculative parallel rounds (Stage 8a/8b, 3b).
 
 As the workspace rules require, results here are reported as simulator
 improvements, separate from device performance.
