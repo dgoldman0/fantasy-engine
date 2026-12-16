@@ -1202,25 +1202,30 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   also frees each boot it runs in its own process, which had kept 400 to
   500 MiB of the host's memory.
 - **5c. Proper enrollment.** Release images enroll their Practice properly
-  instead of the blank development Practice. This needs a design that
-  follows `docs/runtime/practice.md` and `DESK_ECOSYSTEM_CONTRACT.md`.
+  instead of the blank development Practice. Done on 2026-12-11 to
+  2026-12-13 (Akashic 75a756862, a8f357a92, c7e50b7d8, cda138d55): the
+  image tool runs a guest enrollment boot (`runtime/practice-enroll.f`)
+  that validates each configuration's Practice description, realizes its
+  bound resources, writes its manifest, bindings and policy records, and
+  unmounts the user volume cleanly. Every shipped configuration (`desktop`,
+  `everyday`, `publishing`) enrolls its own Practice rather than the
+  development Practice.
 - **5d. One Practice per image** fits today's single-head runtime. The
   multiple-Practice catalog (Gate 13A in `DESK_ECOSYSTEM_CONTRACT.md`) stays
   deferred unless a configuration needs several Practices.
 - **5e. Desk without applet code** (Decided). Desk's own code is written for
-  particular applets in three places, and each moves out. Desk loads
-  modules from Daybook and the Agent and runs their services itself:
-  Daybook's reminders and scheduled runs, and the Agent's runtime and
-  dispatch. Reminders must fire while Daybook is closed, so something that
-  stays running has to own them, but that owner becomes a general service
-  Desk hosts. Desk's service table also hands some services only to named
-  applets (the Agent's to the Agent, Daybook's automations to Daybook, the
-  resource directory to Library), and a closed table lists the Daybook,
-  File Explorer and Streams actions the Agent may call. The table is closed
-  so that no applet can widen the Agent's reach. That protection stays, but
-  the rules themselves move into the Practice, which sets what may act.
-  Finally, Desk caps installed applets at 32 with a fixed constant, which
-  gives way to a count sized from need.
+  particular applets in three places, and each moves out. Done across
+  2026-12-10 to 2026-12-11 (Akashic 8f516ceed, 98cc520e9, e4c8759f6,
+  5fa4902c0, 2c77f5770, 8abca05a9, 7a275a0a6, 62969c169, a007988ea):
+  Daybook's document and reminders and the Agent's runtime and dispatcher
+  run as residents in their own packages; Desk's service registry grows on
+  demand and lends services and publishes owners strictly as the Practice's
+  policy declares; run authority and tool scopes compile from the
+  Practice's policy rather than a closed table in Desk; Desk's installed
+  apps, tiles, taskbar labels and app catalog grow from need with no fixed
+  32-applet cap; and `akashic/tui/applets/desk/*` names no applet (the
+  image composition root `tui/desk-apt1.f` passes `[desk.library]
+  pack-size-bytes` from `desk-system-settings.f`).
 - **5f. Practice scripts** (Decided 2026-12-12, decision 43). A Practice
   can add scripts that act for its activity, and holds only the authority
   it grants them. A script is a step function: given what started it, its
@@ -1268,11 +1273,24 @@ Goal: a configuration's Practice decides what opens and what it can reach.
   its lens until a change commits. Enrollment refuses a Practice with
   scripts that does not lend the runner its view of them, and the
   mechanism's own journey runs a Practice's script on Library's feed in
-  three linked Desk runs. The sixth slice follows Publishing's
-  prerequisites: Streams' delivery feed and Publishing's script.
+  three linked Desk runs. The sixth slice was done on 2026-12-15 (Akashic
+  418063f4b, fantasy-engine 873f06a): Streams keeps a durable per-connector
+  finished-delivery log (`delivery-log.f`, atomic `vfs-replace.f` with
+  CRC32C envelopes) and publishes `streams.delivery.query` under the
+  `change-feed.v1` contract without loading destination later roots; the
+  native script `org.akashic.script.delivery-draft` passes Uroko's strict
+  checker and writes grapheme-bounded Bluesky announcement drafts with
+  exact-version lineage into Drafts; and Publishing enrolls it as
+  `announce` and runs it end to end in its physical journey. The seventh
+  slice (Study's concept-map script) waits on Part 9d's concept map.
 
 Done when each configuration's applets open from its Practice, no applet is
 queued by autoexec text, and Desk's code names no applet.
+
+Done on 2026-12-15 (Akashic 418063f4b, fantasy-engine 873f06a; `5f` slice 7
+waits on Part 9d's concept map). Every shipped configuration enrolls its
+own Practice, opens its entry lenses from its manifest with zero autoexec
+applet queuing, and runs on a Desk whose modules name no applet.
 
 ### Part 6. The sample configurations
 
@@ -1401,6 +1419,20 @@ binds the Bluesky destination, and its journey posts end to end. Since
 2026-12-15 (Akashic fbd010fe1) the posting path loads the first time a
 person sends a post or reads a delivery: Streams declares it a later root,
 as Desk does its account part, and the shipped images boot 43 fewer modules.
+Publishing's static-site destination, configuration and journey (P6.7 and
+P6.9, with 5f slice 6) were done on 2026-12-15 (Akashic 59ec55cb0,
+a9b00d7bd, 418063f4b; fantasy-engine 981ae69, 873f06a). Streams' website
+destination (`site-destination.f` + later root `site-publish.f`) renders
+CommonMark Markdown into static HTML pages, an Atom 1.0 `feed.xml` and a
+JSON Feed 1.1 `feed.json` written atomically into the bound `site` place
+with a home-place manifest, served over Desk's forwarded web listener on
+`127.0.0.1`. Publishing ships with `documents`, `templates`, `site`,
+`drafts`, `website`, `bluesky`, and the `announce` Practice script; its
+physical journey through `fantasy-engine` verifies approval of `announce`,
+publishing to the website, live host HTTP checks of `/`, the rendered post
+HTML, `/feed.xml` and `/feed.json`, automatic creation of the grapheme-bounded
+Bluesky announcement draft with exact-version lineage, and posting it to
+Bluesky through Desk's review.
 
 Done when each of the first four runs from the command and passes its
 journey. Investigation follows the same steps after the alpha.
