@@ -695,16 +695,14 @@ bringing the library to 825 modules across 35 groups and dropping Uroko's
 not-inferred count from 1,147 to 1,146. Appendix A records the full status
 and `out` decision for every group.
 
-**1e. Retire the old working copies.** Older copies of LM1 and of this
-repository outside the workspace hold nothing the workspace lacks once this
-repository's commits are pushed and the old LM1 copy's never-committed
-memory-hierarchy simulator has a decision. They are deleted only on
-approval. Audited 2026-12-16: `/home/kir/Documents/scrap/fantasy-engine`
-(clean, HEAD `a499082`, archived at `archive/chimera-a499082-20261027`) and
+**1e. Retire the old working copies** (Done 2026-12-16). Older copies of LM1
+and of this repository outside the workspace held nothing the workspace lacked
+once commits were pushed and archived. Audited and removed on 2026-12-16 with
+explicit user approval: `/home/kir/Documents/scrap/fantasy-engine` (clean,
+HEAD `a499082`, archived at `archive/chimera-a499082-20261027`) and
 `/home/kir/Documents/scrap/list-machine` (HEAD `e19aebd`, archived at
 `archive/lm1-os-desktop-e19aebd-20261027`, with one untracked file
-`tools/mem_hierarchy_sim.py`); awaiting explicit user approval before
-removing either directory.
+`tools/mem_hierarchy_sim.py`).
 
 **1f. Component fixes the release depends on** (Decided; done 2026-12-16).
 MegaPad's four temporary root import aliases (`megapad64.py`, `system.py`,
@@ -1539,8 +1537,13 @@ timeouts. Executing `FMUL-RAW` and `FMUL-ADD-RAW` natively in MegaPad's
 `everyday:news` (BBC, 2.67 s, HTTP 200, 31 items), `everyday:science`
 (NASA, 4.20 s, HTTP 200, 10 items), `study:news` (ESO, 2.54 s, HTTP 200,
 10 items), and `study:missions` (ESA, 2.69 s with 301 redirect, HTTP 200,
-15 items). Live AI provider-key checks (Anthropic/OpenAI) remain for manual
-verification with a user API key.
+15 items). Live Anthropic verification (`anthropic-live` over `slirp` on
+Akashic `8a1df9aa9` + MegaPad `b78f00fe`) passed on 2026-12-16: 11 checks in
+28.48 s (`425,706,878` steps, tool turn 600 bytes + follow-up 1,148 bytes with
+1 thinking block of 892-byte signature, credential zeroed in-guest, 0 prefix or
+exact key matches across logs and captures). The interactive shipping-Desktop
+DHCP live check for Anthropic and OpenAI (including OpenAI's first live run)
+remains for manual verification in the viewer when desired.
 
 Done when each of the first four runs from the command and passes its
 journey. Investigation follows the same steps after the alpha. (Workshop
