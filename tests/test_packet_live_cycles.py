@@ -6,7 +6,7 @@ from pathlib import Path
 from radio_stations import Station, record
 from forth_snapshot import ForthSnapshot, printed_output
 from packet_modem_profile import reserve
-from system import HBW_BASE
+from emulator.system import HBW_BASE
 
 ROOM, PERIOD = 300, 480
 

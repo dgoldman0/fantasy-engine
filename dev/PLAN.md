@@ -681,16 +681,38 @@ their modules yet. The record, with each failing library and the SPHINCS+
 library's repair, is in Akashic's
 `local_testing/evidence/library-tests-20261109.md`.
 
+Done on 2026-12-16 (Akashic 0d93c392b). All six remaining release-suite
+failures were fixed on 2026-12-11 (`known-failures-20261211.md`). Every
+non-audio unreferenced module (all 21 across `dom`, `math`, `render`, and
+`tui/widgets`) was load-checked on the current simulator and loaded cleanly
+with zero stack delta. `tui/widgets/scroll.f` had already been repaired and
+passes `test_scroll_widget.py`. The broken, unfinished `tui/widgets/split.f`
+draft (`SPL-RECOMPUTE` stack-imbalance bug) was archive-tagged at
+`archive/tui-split-draft-a193b2871-20261216` and removed along with its doc,
+bringing the library to 825 modules across 35 groups and dropping Uroko's
+not-inferred count from 1,147 to 1,146. Appendix A records the full status
+and `out` decision for every group.
+
 **1e. Retire the old working copies.** Older copies of LM1 and of this
 repository outside the workspace hold nothing the workspace lacks once this
 repository's commits are pushed and the old LM1 copy's never-committed
 memory-hierarchy simulator has a decision. They are deleted only on
-approval.
+approval. Audited 2026-12-16: `/home/kir/Documents/scrap/fantasy-engine`
+(clean, HEAD `a499082`, archived at `archive/chimera-a499082-20261027`) and
+`/home/kir/Documents/scrap/list-machine` (HEAD `e19aebd`, archived at
+`archive/lm1-os-desktop-e19aebd-20261027`, with one untracked file
+`tools/mem_hierarchy_sim.py`); awaiting explicit user approval before
+removing either directory.
 
-**1f. Component fixes the release depends on** (Proposed). MegaPad's four
-temporary import aliases go. `bios.rom` is either built or tracked, not both;
-it is tracked although `.gitignore` lists it. One Python version is stated
-and used.
+**1f. Component fixes the release depends on** (Decided; done 2026-12-16).
+MegaPad's four temporary root import aliases (`megapad64.py`, `system.py`,
+`devices.py`, `accel_wrapper.py`) were removed after migrating all callers
+across MegaPad (96 files), Akashic (92 files plus `test_vfs_replace.py`),
+and Fantasy Engine (2 files) to `emulator.*`. The stale checked-in
+`megapad/bios.rom` (already listed in `.gitignore`) was removed from git
+tracking in favour of building it from `bios.asm` via `make bios.rom`
+(`asm.py bios.asm bios.rom`). Python `>=3.13` (CPython 3.13) is now stated
+uniformly across all four repositories, including `lm1/emu/pyproject.toml`.
 
 **1g. Licences and notices** (Decided).
 
@@ -1912,50 +1934,54 @@ The workspace `AGENTS.md` governs this work. In short:
   move each into the plan once it is decided, and delete dropped ideas
   rather than keeping them.
 
-## Appendix A. Library inventory, first pass
+## Appendix A. Library inventory (Part 1d, completed 2026-12-16)
 
-Static counts from 2026-10-27, taken against Akashic main 95a06427:
+Taken against Akashic main `0d93c392b` (825 `.f` files across 35 groups,
+after retiring the broken `tui/widgets/split.f` draft at archive tag
+`archive/tui-split-draft-a193b2871-20261216`):
 
-- "Canonical Desktop" counts files in the `desktop-apt1` profile's REQUIRE
-  closure.
-- "Any applet" adds the Library, Worlds and Observatory profiles.
-- "Any profile" covers all 160 harness profiles.
-- "No profile, no test" counts files that load in no profile and whose path
-  appears in no test file.
+- "Desktop" counts files in the Desktop configuration's REQUIRE + later-root
+  closure (410 boot + 69 later = 479).
+- "Shipped" counts the union across all four shipped configurations
+  (`desktop`, `everyday`, `publishing`, `study`: 437 boot + 69 later = 506).
+- "Status & decision" marks each group `ships`, `ships (subset)`, or `out`,
+  with an explicit decision for every `out` library.
 
-| Group | Files | Canonical Desktop | Any applet | Any profile | No profile, no test | Last change |
-|---|---:|---:|---:|---:|---:|---|
-| atproto | 34 | 2 | 2 | 5 | 8 | 2026-10-12 |
-| audio | 32 | 8 | 8 | 12 | 18 | 2026-10-10 |
-| cbor | 2 | 0 | 0 | 0 | 2 | 2026-03-12 |
-| concurrency | 13 | 4 | 4 | 4 | 9 | 2026-10-10 |
-| consensus | 1 | 0 | 0 | 0 | 0 | 2026-03-12 |
-| css | 2 | 1 | 1 | 1 | 0 | 2026-03-12 |
-| dom | 3 | 0 | 0 | 0 | 0 | 2026-03-12 |
-| font | 3 | 0 | 0 | 0 | 3 | 2026-03-12 |
-| game | 12 | 0 | 0 | 0 | 0 | 2026-03-26 |
-| interop | 41 | 32 | 33 | 41 | 0 | 2026-10-18 |
-| knowledge | 1 | 0 | 0 | 0 | 0 | 2026-03-12 |
-| liraq | 7 | 5 | 5 | 5 | 1 | 2026-10-17 |
-| markup | 6 | 4 | 4 | 5 | 0 | 2026-10-12 |
-| math | 49 | 21 | 23 | 23 | 18 | 2026-10-17 |
-| media | 5 | 5 | 5 | 5 | 0 | 2026-10-13 |
-| net | 40 | 2 | 2 | 31 | 1 | 2026-10-13 |
-| node | 1 | 0 | 0 | 0 | 0 | 2026-10-10 |
-| numeric | 10 | 0 | 0 | 0 | 2 | 2026-09-30 |
-| pdf | 17 | 17 | 17 | 17 | 0 | 2026-10-13 |
-| persistence | 9 | 0 | 9 | 9 | 0 | 2026-07-26 |
-| render | 16 | 3 | 3 | 3 | 11 | 2026-10-12 |
-| runtime | 19 | 19 | 19 | 19 | 0 | 2026-10-12 |
-| sandbox | 13 | 13 | 13 | 13 | 0 | 2026-10-09 |
-| security | 26 | 0 | 0 | 3 | 1 | 2026-10-12 |
-| sml | 2 | 0 | 0 | 0 | 0 | 2026-03-12 |
-| store | 10 | 0 | 0 | 0 | 1 | 2026-07-27 |
-| syndication | 5 | 5 | 5 | 5 | 0 | 2026-07-17 |
-| text | 14 | 13 | 13 | 13 | 1 | 2026-10-12 |
-| tui | 247 | 138 | 155 | 179 | 10 | 2026-10-18 |
-| utils | 46 | 25 | 25 | 27 | 3 | 2026-10-13 |
-| web | 11 | 0 | 0 | 0 | 0 | 2026-10-10 |
-| **All** | 697 | 317 | 346 | 420 | 89 | |
-
-Part 1d fills in each library's status: ships, needs work or out.
+| Group | Files | Desktop | Shipped | Status & decision |
+|---|---:|---:|---:|---|
+| atproto | 39 | 33 | 33 | **ships** — 33 in shipped configs (Bluesky); remaining 6 OAuth/client modules pass `test_at_oauth_*` |
+| audio | 36 | 0 | 0 | **out** — keep outside `0.1.0` (decision 35); 20 synthesis/FX files carry stale `REQUIRE` paths and 4 suites stay in `--set outside` |
+| cbor | 2 | 0 | 0 | **ships** — standalone codec, loads cleanly and passes `test_cbor` |
+| concurrency | 13 | 4 | 4 | **ships** — 4 in shipped configs; remaining 9 primitives pass `test_conc_map`, `test_critical`, `test_cvar`, `test_future`, `test_rwlock`, `test_scope`, `test_concurrency_integration` |
+| consensus | 1 | 0 | 0 | **out** — keep outside `0.1.0` (deferred blockchain phase); passes `test_consensus` / `test_consensus_5b` |
+| css | 2 | 1 | 1 | **ships** — 1 in shipped configs; both pass `test_css` |
+| dom | 3 | 0 | 0 | **out** — keep outside `0.1.0` (deferred HTML/DOM renderer); all 3 load cleanly (`dom.f`/`event.f` pass tests, `html5.f` loads with 0 stack delta) |
+| font | 3 | 0 | 0 | **ships** — standalone TrueType/rasterizer font stack, passes `test_font` |
+| game | 13 | 0 | 0 | **out** — keep outside `0.1.0` (deferred game/Folio Watch subsystem); all 13 pass `test_game_*` / `test_ecs_suite` |
+| interop | 50 | 42 | 43 | **ships** — 43 in shipped configs; remaining 7 MCP/interop helpers pass `test_mcp_*` / `test_interop_*` |
+| javascript | 21 | 0 | 0 | **out** — keep outside `0.1.0` (deferred JavaScript engine); all 21 pass `test_javascript_engine` |
+| knowledge | 1 | 0 | 0 | **out** — keep outside `0.1.0` (deferred taxonomy subsystem); passes `test_taxonomy` |
+| liraq | 7 | 5 | 5 | **ships** — 5 in shipped configs; remaining 2 pass `test_lel` / `test_profile` |
+| markup | 6 | 4 | 4 | **ships** — 4 in shipped configs (XML/HTML/Markdown); all 6 pass `test_markup*` |
+| math | 50 | 19 | 19 | **ships (subset)** — 42 shipped/tested (crypto, FFT, FP32/64, BigInt, STARK, CRC); 8 unreferenced FP16 graphics/DSP/stats helpers (`filter`, `fp-convert`, `interp`, `mat2d`, `rect`, `regression`, `timeseries`, `vec2`) load cleanly and stay outside `0.1.0` |
+| media | 9 | 7 | 7 | **ships** — 7 in shipped configs (PNG/QOI/document/picture); all 9 pass tests |
+| net | 55 | 23 | 23 | **ships (subset)** — 54 shipped/tested (KDOS TLS, HTTP, listener, web-roots, DNS, WebSocket, RPC); `ax25-port.f` stays outside `0.1.0` with packet radio (`--set outside`) |
+| node | 1 | 0 | 0 | **out** — keep outside `0.1.0` (deferred blockchain node); passes `test_node` |
+| numeric | 11 | 0 | 0 | **ships** — standalone arbitrary-precision numeric library; all 11 pass `test_numeric*` |
+| pdf | 17 | 17 | 17 | **ships** — all 17 ship in all four configurations |
+| persistence | 11 | 8 | 11 | **ships** — all 11 ship across the four configurations |
+| radio | 16 | 0 | 0 | **out** — keep outside `0.1.0` (packet radio / APRS, `--set outside`); all 16 pass their outside suites |
+| render | 16 | 3 | 3 | **ships (subset)** — 3 core surface/color/canvas modules ship; 13 HTML-to-BMP (`box`, `composite`, `dom2bmp`, `layout`, `line`, `paint`, etc.) and audio visualization (`meter`, `spectrum`, `waveform`) modules load cleanly and stay outside `0.1.0` (decision 35) |
+| runtime | 34 | 28 | 32 | **ships** — 32 ship across the four configurations; all 34 pass tests |
+| sandbox | 13 | 13 | 13 | **ships** — all 13 ship in all four configurations |
+| scripts | 4 | 0 | 1 | **ships** — `delivery-draft.f` ships in Publishing; all 4 pass Practice script suites |
+| security | 28 | 24 | 24 | **ships** — 24 ship in all four configurations (keyring, PBKDF2, OAuth2, trust); all 28 pass tests |
+| signal | 8 | 0 | 0 | **out** — keep outside `0.1.0` (DSP/modem signal library for packet radio/audio, `--set outside`); all 8 pass |
+| sml | 2 | 0 | 0 | **out** — keep outside `0.1.0` (deferred SML markup experiment); passes `test_sml*` |
+| store | 10 | 0 | 0 | **out** — keep outside `0.1.0` (deferred blockchain store/SMT/contract-VM); all 10 pass `test_block`, `test_state`, `test_smt`, `test_contract_vm`, `test_witness`, `test_tx`, `test_mempool` |
+| syndication | 8 | 8 | 8 | **ships** — all 8 ship in all four configurations (RSS/Atom/JSON Feed readers & writers) |
+| text | 15 | 14 | 14 | **ships** — 14 ship in all four configurations (UTF-8, grapheme, line-break, Unicode tables); all 15 pass |
+| tui | 240 | 177 | 195 | **ships (subset)** — 195 ship across the four configurations; `widgets/scroll.f` repaired and ships (`test_scroll_widget`); broken `widgets/split.f` retired by archive tag `archive/tui-split-draft-a193b2871-20261216`; remaining 45 (Sound Lab, Observatory, Worlds, Folio Watch, data-graphics widgets/planners per decision 35, and superseded `widgets/status.f` / `widgets/toast.f`) stay outside `0.1.0` |
+| utils | 67 | 43 | 43 | **ships (subset)** — 66 shipped/tested (ext4 VFS, places, TOML/JSON/YAML, datetime, POSIX TZ, inflate, later-root, `vfs-fat.f`, etc.); prototype `itc.f` (superseded by `sandbox/`) stays outside `0.1.0` |
+| web | 13 | 6 | 6 | **ships** — 6 ship in all four configurations (HTTP listener, routing, media types); remaining 7 server/router/middleware/template modules pass release suites |
+| **All** | **825** | **479** | **506** | **Every group assigned a status; every `out` library has an explicit decision (keep outside `0.1.0` or retired by archive tag).** |

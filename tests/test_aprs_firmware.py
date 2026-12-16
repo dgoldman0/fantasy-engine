@@ -14,7 +14,7 @@ sys.path.insert(0, str(ws / "akashic" / "local_testing"))
 sys.path.insert(0, str(ws / "megapad"))
 from asm import assemble
 from forth_snapshot import _run_input, megapad_module_lines, module_source_lines, printed_output
-from system import MegapadSystem
+from emulator.system import MegapadSystem
 
 
 ROOTS = ("radio/audio-station.f", "radio/station-volume.f", "radio/clip-file.f")
