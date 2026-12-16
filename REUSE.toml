@@ -30,6 +30,7 @@ path = [
     "configurations/study/sources/*.pdf",
     "configurations/study/sources/*.csv",
     "configurations/study/sources/*-*.md",
+    "configurations/study/sources/spectroscopy.md",
 ]
 SPDX-FileCopyrightText = "NASA (U.S. Government Work, Public Domain, 17 U.S.C. 105)"
 SPDX-License-Identifier = "LicenseRef-US-Government-Public-Domain"
