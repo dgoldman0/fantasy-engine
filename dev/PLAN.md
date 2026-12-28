@@ -506,13 +506,19 @@ updated for the work done since.
 - Its docs specify the chiplet link, the interconnect with LM1 as its first
   chiplet, and managed data, and its emulator and simulator model MegaPad's
   side of the link and a test chiplet (Parts 3d and 8c).
-- `uroko.f` implements Uroko Slice 1 on the machine (`c52ee213`, 2026-12-28):
-  the kind/refinement registry (`UROKO-KIND`, parametric `list`/`handle`,
-  named `xt` effects), live `EFFECT` parser for all 44 BIOS/KDOS declarations,
-  and an on-machine abstract stack-effect/kind checker above BIOS's native
-  compiler (`U:`, `UROKO-CHECK`, `UROKO-EVAL`, strict mode, Part 9d
-  managed-data rules, spans, return-stack/control-flow checks, and typed
-  `holds:` slots).
+- `uroko.f` implements Uroko Slices 1–2 on the machine (`c52ee213`,
+  `004602de`, 2026-12-28): the kind/refinement registry (`UROKO-KIND`,
+  parametric `list`/`handle`, named `xt` effects), live `EFFECT` parser for
+  all 44 BIOS/KDOS declarations plus all 35 managed-data §14 and waiting
+  words, the v0.1.0 Word-Value Descriptor Registry (`UROKO-WORD?`,
+  `UROKO-WORD-FLAGS`, `UROKO-WORD-XT`, `UROKO-WORD-BODY`, retained bodies,
+  bottom-up `UWF-*` flag inference), `{ ... }` static quotations with `CALL`
+  and `OBJ-WITHIN`, `RECORD` declarations (self-referential kinds, tagged/raw
+  partitioning with 2-cell spans, generated `MAKE-<name>` / accessors /
+  `><name>`), managed-data checker Rules 1–8 (`UERR-WIN-PAIR`,
+  `UERR-REF-DEAD`, `UERR-WAIT-IN-WIN`, `UERR-UNBOUNDED-WIN`), mechanical
+  `R@`/`R>`-on-`DO`-frame checks (`UERR-R-IN-DO`), and native compilation
+  above BIOS's compiler (`U:`, `UROKO-CHECK`, `UROKO-EVAL`, strict mode).
 
 ### Akashic (`akashic/`, 697 library files in 31 groups)
 
@@ -545,9 +551,11 @@ updated for the work done since.
 ### LM1 (`lm1/`, 215 tracked files)
 
 - It holds a spec (`spec/00` to `spec/07`), RTL (28 SystemVerilog files), an
-  FPGA target, a Python emulator with a C accelerator, an assembler and a
-  Lisp compiler. Its own OS and desktop were archived on 2026-10-27
-  (Part 1c).
+  FPGA target, the accelerated C++ chiplet module (`chiplet/`), an assembler,
+  and a Lisp compiler. Its own OS and desktop were archived on 2026-10-27
+  (Part 1c), and its pure-Python reference emulator (`execute.py`, `core.py`,
+  `memory.py`) was retired on 2026-12-28 behind annotated tag
+  `archive/lm1-python-emulator-3343e99-20261228` (`c65cab0`).
 - The spec (`spec/00` to `spec/07`, Revision 0.2, `3343e99`, 2026-12-28)
   describes the Leviathan `T3 + M2` chiplet settled by decision 45: 2 clusters
   × 8 tiles (16 tiles / 64 hardware threads), 512 KiB/tile local SRAM and
@@ -556,15 +564,19 @@ updated for the work done since.
   UCIe-class MegaPad host link with 64-byte bursts on `mp64_extmem` and LM1
   movement engines, required capability mode (Family 8), uniform
   `RAW_MASK[31:0]` with a hardware-bounded untraced raw stack, 2-word extended
-  object headers, and `CTL.RD`/`CTL.WR` hardware controls. The RTL and
-  simulator chiplet module have not yet been updated to Revision 0.2 (Part 8e).
-- The emulator has 188 tests in its own harness, and all of them pass
-  (Part 8a). The C++ core model of Part 8d runs their programs, the RTL's
-  bench programs and 960 seeded instruction streams, and agrees with the
-  emulator on each, in 279 tests of its own.
-- 43 RTL tests run on Verilator against a single core; the tile, cluster and
-  GC-engine RTL is not simulated. The FPGA flow stops at synthesis, at about
-  90K LUTs for one 8-tile cluster.
+  object headers, and `CTL.RD`/`CTL.WR` hardware controls. Part 8e Slice 1
+  (`c65cab0`, 2026-12-28) brought the single-core RTL, C++ chiplet module,
+  and assembler up to Revision 0.2 for `CTL.RD`/`CTL.WR`, privilege mode,
+  uniform `RAW_MASK[31:0]` + User-mode immediate anti-forgery, `FIX.TAG`/
+  `FIX.UNTAG`/`MOV`, and the bounds-checked raw stack ops; Family 8
+  capabilities, extended-header `ALLOCV`, and the 2-cluster 4-endpoint NoC
+  remain in Part 8e.
+- All 366 LM-1 tests run directly on the accelerated C++ chiplet module
+  (including single-core, cluster, shared-memory, link, profile, and 960
+  seeded self-consistency/save-restore streams). Verilator simulates 59
+  single-core RTL tests, 12 cluster shared-memory/messaging tests, and
+  150 + 158 host-link tests; the FPGA flow stops at synthesis, at about 90K
+  LUTs for one 8-tile cluster.
 
 ### Recent work elsewhere
 
@@ -1665,17 +1677,31 @@ One of the three leading items (Decided). It runs alongside Parts 2 to 7.
   module, and the 27 conformance tests pass in the emulator. Since
   2026-11-23 they pass in the simulator too, the six that need a second
   MegaPad core on two of its full cores.
-- **8e. RTL.** Bring the chiplet up to the new spec, and simulate its tiles,
-  clusters and GC engines; only a single core is simulated today. Add
-  MegaPad's side of the link to its SoC. Done: MegaPad's side is in its SoC,
-  its mailbox reaches the small cores as well as the full ones, and LM1 has
-  a link endpoint and a boot fetch that pass a bench joined to MegaPad's
-  RTL. Its cluster has a write port through which the boot fetch loads the
-  image and MegaPad's tile engines store results into memory LM1 lends
-  (decision 38), and a bench joins the endpoint, the fetch and a two-tile
-  cluster to MegaPad's RTL. To do: wire them into LM1's top level.
+- **8e. RTL.** Bring the chiplet up to the Revision 0.2 spec, and simulate its
+  tiles, clusters and GC engines. Add MegaPad's side of the link to its SoC.
+  Done so far:
+  - MegaPad's side is in its SoC, its mailbox reaches the small cores as well
+    as the full ones, and LM1 has a link endpoint and a boot fetch that pass
+    a bench joined to MegaPad's RTL. Its cluster has a write port through
+    which the boot fetch loads the image and MegaPad's tile engines store
+    results into memory LM1 lends (decision 38), and a bench joins the
+    endpoint, the fetch and a two-tile cluster to MegaPad's RTL.
+  - **Slice 1 (2026-12-28, LM1 `c65cab0`):** Revision 0.2 core ISA foundation
+    implemented in lockstep across SystemVerilog RTL (`lm1_pkg.sv`,
+    `lm1_decoder.sv`, `lm1_control.sv`), the C++ chiplet module, and the
+    assembler: `CTL.RD`/`CTL.WR` (`0x00`..`0x0D`), per-thread privilege mode
+    with `TRAP_PRIVILEGE` (`0x62`) and trap/ERET save-restore, uniform
+    `RAW_MASK[31:0]` with User-mode immediate anti-forgery and consumer traps,
+    `FIX.TAG`/`FIX.UNTAG`/`MOV` (`000111`), and bounds-checked raw stack ops
+    (`PUSH.RAW`/`POP.RAW`/`LDR.RAW`/`STR.RAW`/`ADJ.RSP`,
+    `TRAP_STACK_UNDERFLOW` `0x71`), verified by 59/59 single-core Verilator
+    tests (`58_ctl_priv`, `59_raw_mask_conv`, `60_raw_stack`), 12/12 cluster
+    tests, and 150/150 + 158/158 link tests.
+  - To do: Family 8 capabilities, 2-word extended-header `ALLOCV`, 2-cluster
+    4-endpoint 3-VC hard-QoS NoC + 64-byte burst movement-engine path, and
+    LM1 top-level wiring.
 
-  Two parts of that work are release requirements (decided 2026-11-22):
+  Two earlier cluster requirements are also done (decided 2026-11-22):
 
   - The cluster's shared memory keeps 8b's memory model. A core waits for
     the crossbar's grant, the crossbar carries byte enables, so a byte,
@@ -1689,23 +1715,22 @@ One of the three leading items (Decided). It runs alongside Parts 2 to 7.
     the cycles a thread waits, against 20% and 2% without the hand-over. A
     wait on the tile's own memory, answered the next cycle, still holds the
     core. What the hand-over costs in area is not yet synthesized.
-- **8f. Toolchain.** The assembler and compiler follow any ISA changes. They
+- **8f. Toolchain.** The assembler and compiler follow any ISA changes
+  (`asm.py` / `decode.py` updated for Rev 0.2 core ops in `c65cab0`). They
   build the Lisp runtime image that MegaPad loads.
 - **8g. Verification.** Link conformance tests are shared by the chiplet
-  module and both RTL sides. The Python reference has no end of the link,
-  and it retires once the module has replaced it. Done: the link's cases
-  form one list, LM1's `tb/link/link_cases.txt`, which the module and both
-  RTL benches run (2026-11-22). Managed data's tests,
-  among them handles that survive a collection and writes from MegaPad, are
-  listed in MegaPad's `docs/managed-data.md` §15; they run on the chiplet
-  module and the RTL, since the Python reference does not implement managed
-  data. Close the RTL test gaps listed in `docs/test_gap_ideas.md`. The
-  cluster's memory model is tested on the RTL and both models under
-  contention: requests from every tile at once, byte stores side by side in
-  one word, and atomics racing across tiles (decided 2026-11-22). For that
-  the models gained a cluster's shared memory on 2026-12-11 (LM1 650c2d5),
-  with the old generation in it where the spec puts it, and the
-  memory-model programs run on the RTL and on both models.
+  module and both RTL sides. Done: the pure-Python reference emulator
+  (`execute.py`, `core.py`, `memory.py`) was retired on 2026-12-28 (`c65cab0`,
+  preserved at `archive/lm1-python-emulator-3343e99-20261228`), so all LM1
+  unit, RTL-bench, cluster, timing, and stream tests run directly on the
+  accelerated C++ chiplet module and Verilator RTL. Also done: the link's
+  cases form one list, LM1's `tb/link/link_cases.txt`, which the module and
+  both RTL benches run (2026-11-22); managed data's 27 conformance tests
+  (`docs/managed-data.md` §15) run on the chiplet module; and the cluster's
+  memory model is tested on the RTL and chiplet cluster under contention
+  (2026-12-11, LM1 650c2d5). Remaining: close any remaining RTL test gaps in
+  `docs/test_gap_ideas.md` and extend shared conformance tests as Part 8e adds
+  capabilities, extended headers, and the 2-cluster NoC.
 
 Done when the simulator loads the chiplet module, MegaPad boots the chiplet
 over the link and runs Lisp work sent from KDOS, and both RTL sides pass the
@@ -1910,11 +1935,13 @@ or before a chip is made, a lawyer reviews the licensing.
 - Parts 4 and 5 can proceed alongside them. With Part 2 done, Part 4's
   image builder starts from the ext4 volumes the harness builds.
 - The language (decision 32) starts with the checker, begun on 2026-11-20,
-  and proceeds alongside the three leading parts (Uroko Slice 1 on-machine
-  checker and live `EFFECT` parser in `megapad/uroko.f` landed on 2026-12-28,
-  `c52ee213`). The release waits for the part of it that score-guided search
-  needs (9f), and its LM1 backend follows LM1's runtime and compiler (Parts
-  8d and 8f). Study's concept map is written in it (decision 32).
+  and proceeds alongside the three leading parts (Uroko Slices 1–2 in
+  `megapad/uroko.f` landed on 2026-12-28, `c52ee213` and `004602de`, adding
+  the on-machine kind/word registry, live `EFFECT` parser, `{ ... }` static
+  quotations + `CALL`, managed-data rules 1–8, and `RECORD`). The release
+  waits for the part of it that score-guided search needs (9f), and its LM1
+  backend follows LM1's runtime and compiler (Parts 8d and 8f). Study's
+  concept map is written in it (decision 32).
 - Part 6 needs Parts 4 and 5. Part 7 needs Parts 1d, 2 and 5 and the
   language's first version. Part 9 needs
   Part 5 and Parts 3d, 8c and 8d, and 9f also needs Parts 3a and 3f and the

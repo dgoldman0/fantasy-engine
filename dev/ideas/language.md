@@ -385,20 +385,42 @@ whole (decision 30). They are worth reading before the design goes further.
   closure. MegaPad compiles each word with the BIOS's compiler, which
   already turns every Forth definition into native code as it is compiled,
   so `uroko.f` adds checking and Uroko's forms above it and no second code
-  generator. The module exists so far with the base words' declarations
-  alone, one `EFFECT COMPARE ( s1: span s2: span -- n: n )` line to a
-  word, which the host prototype reads; `EFFECT` parses the name and
-  records nothing yet, and the checker on the machine will give it the body
-  that keeps each effect for the word it names. LM1 compiles a word from
-  its list form, in Lisp, when a task that uses it arrives there. The image
-  builder runs the same module in the simulator during a build, as it
-  already boots each image once to record token forms, so there is one
-  compiler, written in Forth. The host prototype stays a measuring tool. Whether running lists a program builds as it
-  runs joins the release is still open (decision 32 puts it after).
-- **What a word is as a value.** Lists hold words themselves, not their
-  names (decision 34), so a word needs an object form that every engine can
-  read, leading to its definition and to whatever code each engine has
-  compiled for it.
+  generator. Slice 1 (`megapad` `c52ee213`, 2026-12-28) made `EFFECT` live
+  for all 44 base BIOS/KDOS declarations and implemented the on-machine kind
+  registry and abstract stack-effect/kind checker in `uroko.f`. LM1 compiles
+  a word from its list form, in Lisp, when a task that uses it arrives there.
+  The image builder runs the same module in the simulator during a build, as
+  it already boots each image once to record token forms, so there is one
+  compiler, written in Forth. The host prototype stays a measuring tool.
+  Whether running lists a program builds as it runs joins the release is
+  still open (decision 32 puts it after).
+- **What a word is as a value** (v0.1.0 descriptor ABI, 2026-12-28). Lists
+  hold words themselves, not their names (decision 34), and a raw MegaPad
+  execution token carries only one ISA's code address. For v0.1.0, where
+  every runnable word and static quotation `{ ... }` is known at compile
+  time (decision 32 defers running dynamically built lists), each checked
+  word or quotation gets a pinned, immutable **word descriptor** in Uroko's
+  word registry indexed by a canonical integer `word-id` (1-based; 0 is
+  invalid):
+  - **Identity & metadata:** stable `word-id`, uppercase name (empty for
+    anonymous quotations), and checked stack-effect signature (`in`, `out1`,
+    `out2`, `holds:`/`xt(...)` kinds).
+  - **Inferred placement & managed-data flags:** `needs-window`,
+    `outside-window`, `may-wait`, `may-poll`, `lm1-eligible` (effect proven
+    bottom-up with no device/plain-memory-only words), `microcore-eligible`,
+    and `is-quotation`.
+  - **Canonical body form:** retained token/list body slice (or primitive
+    marker for base BIOS/KDOS/managed-data words) that LM1's compiler reads
+    when lowering a task to LM1 code.
+  - **Per-engine compiled entries:** MegaPad's `ref`-ABI entry (`xt`, runs
+    inside the caller's window) and optional `/h` handle-wrapper entry
+    (`xt-h`, opens its own window for plain Forth callers) sit on the MegaPad
+    side of the descriptor; LM1 caches its own compiled entry in an LM1-side
+    table indexed by `word-id`, keeping shared descriptors read-only with no
+    cross-chip mutable cache races. Because named words and static quotations
+    are pinned by `word-id`, storing a word-value in a plain MegaPad slot
+    needs no GC handle ceremony, while lists carrying word-values encode each
+    word by its canonical `word-id` / pinned descriptor reference.
 - **Compiling lists.** Whether a list is compiled when it is made, when it
   first runs, or when a task lands on an engine, and how long compiled code
   is kept.
