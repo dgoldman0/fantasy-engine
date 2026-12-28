@@ -417,7 +417,10 @@ All were taken on 2026-10-27, except decisions 35 and 36, taken on
     the same applets, the same session and the complete CELL fallback serve
     all three. MegaPad's `docs/rich-terminal/TERMINAL-LOOKS.md` holds the
     two designs, their mockups, and what each needs from the terminal's
-    contract and from Desk's layout.
+    contract and from Desk's layout. Host-only Console and Print look
+    renderers, `CHROME`, `LAYOUT_METRICS` negotiation, and semantic view
+    migrations landed ahead of schedule across MegaPad `86161ec1` and
+    Akashic `c476b2bda` (2026-12-16 to 2026-12-28).
 43. A Practice changes what applets do in its activity through its policy,
     never by changing an applet (decided 2026-12-12). Where the Desk
     ecosystem contract states a default, such as the Agent's durable text
@@ -1180,10 +1183,9 @@ Done when:
 - a test chiplet module loads and exchanges messages over its link;
 - the canonical Desktop journey passes.
 
-Status on 2026-12-16: full cores, Part 3e, and Part 3g are complete (MegaPad
-e4ecc439, Akashic 4df682d29). What remains is the clusters and microcore
-kernels in the hosted simulator (Stage 7, second half of 3a) and native turns
-plus speculative parallel rounds (Stage 8a/8b, 3b).
+Done on 2026-12-16 (MegaPad `b78f00fe`, Akashic `4df682d29`): all steps 3a
+through 3g are complete, including hosted microcore clusters (Stage 7) and
+resident native turns plus speculative parallel rounds (Stages 8a and 8b).
 
 As the workspace rules require, results here are reported as simulator
 improvements, separate from device performance.
