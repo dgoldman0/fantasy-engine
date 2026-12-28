@@ -2,8 +2,16 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # D8 Sizing Study: LM1 Product Scale as a Leviathan Chiplet
 
-**Status:** Study complete on 2026-12-28; awaiting decision on D8 before
-revising the LM1 spec in Part 8b of [PLAN.md](PLAN.md).
+**Status:** Study complete and **D8 decided on 2026-12-28** (Decision 45 of
+[PLAN.md](PLAN.md)): **`T3 + M2`** — `2` clusters × `8` tiles (`16` tiles,
+`64` hardware threads), `512 KiB`/tile local SRAM + `8 MiB`/cluster shared
+SRAM (`24.5 MiB` total on-chip SRAM), `512 MiB` private 1× 32-bit LPDDR4X/5
+main memory, 4-endpoint 3-VC NoC, 8-to-16 lane UCIe-class host link, 64-byte
+bursts on `mp64_extmem` and LM1's movement-engine NoC/link path, and no
+direct MegaPad tile-operand reads from LM1 memory. This choice favors
+building the general multi-cluster and isolated private-memory architecture
+once so additional downstream consumers can attach without a later fabric
+redesign.
 
 **Inputs:** `megapad` @ `86161ec1`, `akashic` @ `c476b2bd`, `lm1` @ `865fd759`
 (plus `lm1` @ `8500d64` for the thread-handover area delta).

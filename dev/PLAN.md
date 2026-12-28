@@ -441,50 +441,28 @@ All were taken on 2026-10-27, except decisions 35 and 36, taken on
     (decision 32), so the console needs no second language. LM1's own
     software stays written in Lisp. The Lisp console (Part 9e) waits for a
     later release.
+45. LM1's product scale as a Leviathan chiplet (D8, decided 2026-12-28,
+    grounded in [d8-sizing-study.md](d8-sizing-study.md)): `2` clusters ×
+    `8` tiles (`16` tiles, `64` hardware threads at `4` threads per tile),
+    `512 KiB` local SRAM per tile and `8 MiB` dual-port shared SRAM per
+    cluster (`24.5 MiB` total on-chip SRAM), `512 MiB` private main memory
+    over one 32-bit LPDDR4X/5 channel, a 4-endpoint, 3-virtual-channel NoC
+    connecting Cluster 0, Cluster 1, the LPDDR controller, and the MegaPad
+    host link, and an 8-to-16 lane UCIe-class host link (`16` lanes at
+    `4 GT/s` standard). MegaPad's external-memory controller upgrades to
+    64-byte bursts (`mp64_extmem`), LM1's movement engines gain a 64-byte
+    burst path across the NoC and host link to reach both private LPDDR and
+    MegaPad's shared heap, and MegaPad's tile engines keep reading feature
+    operands from MegaPad's own external memory rather than adding direct
+    tile reads across the chiplet link. Sizing for two clusters, private
+    main memory, and a real inter-cluster NoC builds the general architecture
+    once so additional downstream Leviathan consumers can attach without
+    redesigning the fabric or memory isolation later.
 
 ## 3. Open decisions
 
-Each entry gives what is needed to decide it without other reading: the
-background, the options with their consequences, a recommendation, and what
-it blocks.
-
-**D8. LM1's product scale.** This sets what LM1 becomes as a chiplet. Today's
-spec describes a standalone accelerator: 256 tiles in 32 clusters, 256 KiB of
-SRAM per tile and 2 MiB per cluster, and 32 GiB of HBM3E. The per-tile and
-per-cluster SRAM are toy-scale, and the FPGA build fits only one 8-tile
-cluster. The principle is decided: LM1 matches what the ecosystem demands of
-the rest of Leviathan, neither above nor below production scale. The numbers
-are chosen when LM1 work starts. Three questions remain:
-
-- how much on-chip memory each tile and cluster gets, since more per tile
-  means fewer tiles in the same area;
-- how many tiles and clusters that demand calls for;
-- where the chiplet's main memory lives.
-
-For main memory there are two options, and the chips share memory under
-either (decisions 29 and 37). Its own memory, such as HBM or LPDDR, is fast
-and keeps LM1's private heap and the collector's work on it away from
-MegaPad's memory, but it makes the package more complex, and LM1's work on
-shared data still crosses the link, since shared data is stored in
-MegaPad's memory. MegaPad's memory, reached over the link, is cheaper and
-simpler, but LM1's whole heap and collector then share MegaPad's external
-memory with Desk. Part 9d's managed data works the same under either
-option: MegaPad's cores cannot read LM1's memory, so every object MegaPad
-reaches lies in MegaPad's memory. Recommended: a short sizing study as the
-first step of Part 8b. It measures the work Leviathan gives LM1, which is
-sandbox jobs, Desk's managed data and borrowed tile work (decisions 27, 28
-and 38), including how often each chip touches that data, how much traffic the
-collector adds, and the feature bytes each scored candidate sends through
-MegaPad's external memory (by estimate about 1,000 controller transactions
-for 64 candidates with 64-byte rows). It says whether letting the tile
-engines read their operands from LM1's memory, which is not built, would
-repay the work by taking that traffic off Desk's memory. It also sets an
-area budget relative to MegaPad, to which the 40 mm² freed by dropping the
-sidekick tiles returns, and compares the bandwidth of each memory option.
-Its area and timing figures come from synthesizing the RTL, not from
-judgment alone; fitting an FPGA stays outside the gate (decided
-2026-11-22). The study comes back with numbers before anything is chosen.
-Blocks Part 8b.
+None. All open architecture decisions (D1 through D8) are settled in section 2
+above; D8 was resolved on 2026-12-28 as decision 45.
 
 ## 4. Where things stand
 
