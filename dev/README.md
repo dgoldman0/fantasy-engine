@@ -10,7 +10,8 @@ folder for the next release ([PLAN.md](PLAN.md), decision 33).
 
 [PLAN.md](PLAN.md) is the plan for the first release. It records the
 decisions taken and the decisions still open, and it sets out the work in
-parts.
+parts. [d8-sizing-study.md](d8-sizing-study.md) holds the RTL synthesis and
+workload sizing study prepared for open decision D8 (LM1's product scale).
 
 `ideas/` holds one file per topic. Nothing in it is decided. Once an idea is
 decided, it moves into the plan as a decision or a step, and its ideas file
