@@ -506,6 +506,13 @@ updated for the work done since.
 - Its docs specify the chiplet link, the interconnect with LM1 as its first
   chiplet, and managed data, and its emulator and simulator model MegaPad's
   side of the link and a test chiplet (Parts 3d and 8c).
+- `uroko.f` implements Uroko Slice 1 on the machine (`c52ee213`, 2026-12-28):
+  the kind/refinement registry (`UROKO-KIND`, parametric `list`/`handle`,
+  named `xt` effects), live `EFFECT` parser for all 44 BIOS/KDOS declarations,
+  and an on-machine abstract stack-effect/kind checker above BIOS's native
+  compiler (`U:`, `UROKO-CHECK`, `UROKO-EVAL`, strict mode, Part 9d
+  managed-data rules, spans, return-stack/control-flow checks, and typed
+  `holds:` slots).
 
 ### Akashic (`akashic/`, 697 library files in 31 groups)
 
@@ -541,11 +548,16 @@ updated for the work done since.
   FPGA target, a Python emulator with a C accelerator, an assembler and a
   Lisp compiler. Its own OS and desktop were archived on 2026-10-27
   (Part 1c).
-- The spec still describes a standalone SoC: 256 tiles in 32 clusters,
-  256 KiB of SRAM per tile and 2 MiB per cluster, 32 GiB of HBM3E, PCIe,
-  NVMe, 100 GbE and an on-die display engine. It defines no link to MegaPad.
-  It contradicts itself on the SRAM total (§3.1) and on the cluster count in
-  its floorplan (§12.1).
+- The spec (`spec/00` to `spec/07`, Revision 0.2, `3343e99`, 2026-12-28)
+  describes the Leviathan `T3 + M2` chiplet settled by decision 45: 2 clusters
+  × 8 tiles (16 tiles / 64 hardware threads), 512 KiB/tile local SRAM and
+  8 MiB/cluster dual-port shared SRAM (24.5 MiB total on-chip SRAM), 512 MiB
+  private 1× 32-bit LPDDR4X/5, a 4-endpoint 3-VC hard-QoS NoC, an 8-to-16 lane
+  UCIe-class MegaPad host link with 64-byte bursts on `mp64_extmem` and LM1
+  movement engines, required capability mode (Family 8), uniform
+  `RAW_MASK[31:0]` with a hardware-bounded untraced raw stack, 2-word extended
+  object headers, and `CTL.RD`/`CTL.WR` hardware controls. The RTL and
+  simulator chiplet module have not yet been updated to Revision 0.2 (Part 8e).
 - The emulator has 188 tests in its own harness, and all of them pass
   (Part 8a). The C++ core model of Part 8d runs their programs, the RTL's
   bench programs and 960 seeded instruction streams, and agrees with the
@@ -1570,61 +1582,38 @@ One of the three leading items (Decided). It runs alongside Parts 2 to 7.
   failed. With it repaired, the write barrier follows the spec, so a
   collection keeps every young object an old one refers to, and the
   chiplet module in 8d starts from a green reference.
-- **8b. Product-scale design** (needs D8). Revise the spec for a chiplet:
-  - Size it for production. The current 256 KiB per tile and 2 MiB per
-    cluster are toy-scale. Interface limits stay fixed at
-    production size, and resource limits follow need.
-  - Replace PCIe, NVMe, 100 GbE and the display engine with the MegaPad
-    link, since MegaPad handles I/O and Desk handles the display.
-  - Carry no numeric units: LM1's number work runs on MegaPad's tile
-    engines (decision 38). Done 2026-11-20: the spec drops the SIMD/tensor
-    sidekick tiles.
-  - Decide where its memory lives: the chiplet's own HBM, or MegaPad's
-    memory (D8).
-  - Have MegaPad load and start the Lisp runtime over the link.
-  - Turn the GC and runtime-setup traps into real hardware controls.
-  - Make capability mode a required part of the chiplet. The spec lists it
-    as optional, and the sandbox relies on it to keep jobs apart
-    (decision 27).
-  - Let LM1 compute with full 64-bit integers that wrap, as the sandbox's
-    do, without the collector mistaking them for references. LM1's fixnums
-    hold 63 bits and trap on overflow. Records now hold whole cells in raw
-    words after their tagged fields (`spec/01-object-model.md`); registers
-    and stacks remain.
-  - Give the objects MegaPad holds a place among the collector's roots, and
-    define how MegaPad's writes reach the collector's records (decision 28).
-    Done 2026-11-20 in `spec/05-memory-gc.md` §12: MegaPad's handles are
-    roots, and LM1 replays the writes MegaPad logs through its own barrier.
-  - Define LM1's extended object header, so that objects of more than 65,535
-    fields, such as long strings and vectors, can be made at production size
-    (decided 2026-11-20).
-  - Answer a question raised in March: does LM1 adopt MegaPad's hard QoS
-    and one-instruction-per-cycle rule? Its companion, who runs the
-    self-test, is settled by the interconnect design (decision 37): each
-    chiplet tests itself, and MegaPad starts the tests and collects the
-    results.
-  - Fix the spec's contradictions in §3.1 and §12.1.
-  - State the memory model of a cluster's shared memory (decided
-    2026-11-22): the order in which one tile sees another's stores, what a
-    byte, halfword or 32-bit store guarantees about the rest of its word,
-    and `CAS.TAGGED` and `FAA` atomic across the tiles that share memory.
-    The atomics run inside the crossbar as single requests, which also
-    serves a future network between clusters. Done on 2026-12-11 (LM1
-    57a45ba): `spec/05-memory-gc.md` §6 makes the model sequentially
-    consistent, since the crossbar's grants put every access in one order
-    and each thread has one access in flight. 8e built the model and 8g
-    tests it.
-  - Once D8 has chosen the topology, list the features between clusters
-    that the release builds and tests: the network, DMA and cross-cluster
-    memory. The RTL has only the cluster's stub uplink today.
-  - Give the movement engines a path to the link, so that they move the
-    shared heap of Part 9d, and LM1's own heap too if D8 keeps LM1's main
-    memory in MegaPad's memory (expected, 2026-11-22). D8's sizing study
-    confirms it by measuring the traffic the moves add to MegaPad's memory.
-    The engines' description then gains the rules the spec already sets:
-    marks outside shared objects' headers, raw words skipped by their
-    layout, references stored into shared objects without metadata, and
-    completion reported only after the last write is answered.
+- **8b. Product-scale design.** Done on 2026-12-28, LM1 commit `3343e99`
+  (Revision 0.2 across `spec/00-overview.md` through `spec/07-encoding.md`,
+  implementing decision 45 `T3 + M2`):
+  - **Topology, memory and die budget:** 2 clusters × 8 tiles (16 tiles /
+    64 hardware threads), 512 KiB/tile local SRAM + 8 MiB/cluster dual-port
+    shared SRAM (24.5 MiB total SRAM, fixing the earlier §3.1 and §12.1
+    contradictions), 512 MiB dedicated 1× 32-bit LPDDR4X/5 private cold heap
+    behind a 4 GiB aperture, and a disjoint 48-bit address map unifying lent
+    MegaPad memory, local/cluster aliases, global tile/cluster SRAM, and
+    LPDDR. No SIMD/tensor sidekick tiles (dropped 2026-11-20, decision 38).
+  - **Link, NoC and movement engines:** Removed PCIe, NVMe, 100 GbE, UART and
+    display engine; replaced them with the 8-to-16 lane UCIe-class MegaPad
+    host link, 7-stage boot over the link, sideband BIST (decision 37), a
+    4-endpoint 3-VC hard-QoS NoC (`EP0`–`EP3`) with an explicit release list of
+    cross-cluster features, and 64-byte burst paths for movement engines with
+    all four shared-heap rules (out-of-header marks, raw-word layout skipping,
+    unmarked ref writes, and home-acknowledged completion).
+  - **Architecture, security and controls:** Promoted Family 8 capabilities
+    to REQUIRED (`PERM_R`/`W`/`X`/`STORE_REF`/`SEAL`, read-only propagation,
+    user-mode immediate anti-forgery); added uniform 32-bit `RAW_MASK[31:0]`
+    with a hardware-bounded untraced raw stack (`rsp`, `PUSH.RAW`/`POP.RAW`/
+    `LDR.RAW`/`STR.RAW`/`ADJ.RSP`, `FIX.TAG`/`FIX.UNTAG`/`MOV`) for full
+    wrapping 64-bit integers; defined 2-word extended object headers
+    (`hdr-sub = 11111`, 48-bit `extended_size`) for objects past 65,535
+    fields; replaced runtime/GC setup traps with `CTL.RD`/`CTL.WR` hardware
+    control registers (`0x00`–`0x1D`); aligned `spec/05-memory-gc.md` §6
+    (per-home sequential consistency across both clusters, LPDDR and lent
+    MegaPad memory) and §12 (managed-data roots, write replay, mark bitmaps);
+    and settled the March microarchitecture question in `spec/03-core.md`
+    §4.4 (hard QoS adopted; single-thread 1-IPC rule not adopted, keeping the
+    compact `~153.5 kGE`/tile multi-cycle FGMT core; BIST owned by LM1 per
+    decision 37).
 
   As with MegaPad, the RTL describes the chip we want. Fitting the FPGA is
   not a gate.
@@ -1921,10 +1910,11 @@ or before a chip is made, a lawyer reviews the licensing.
 - Parts 4 and 5 can proceed alongside them. With Part 2 done, Part 4's
   image builder starts from the ext4 volumes the harness builds.
 - The language (decision 32) starts with the checker, begun on 2026-11-20,
-  and proceeds alongside the three leading parts. The release waits for the
-  part of it that score-guided search needs (9f), and its LM1 backend
-  follows LM1's runtime and compiler (Parts 8d and 8f). Study's concept map
-  is written in it (decision 32).
+  and proceeds alongside the three leading parts (Uroko Slice 1 on-machine
+  checker and live `EFFECT` parser in `megapad/uroko.f` landed on 2026-12-28,
+  `c52ee213`). The release waits for the part of it that score-guided search
+  needs (9f), and its LM1 backend follows LM1's runtime and compiler (Parts
+  8d and 8f). Study's concept map is written in it (decision 32).
 - Part 6 needs Parts 4 and 5. Part 7 needs Parts 1d, 2 and 5 and the
   language's first version. Part 9 needs
   Part 5 and Parts 3d, 8c and 8d, and 9f also needs Parts 3a and 3f and the
