@@ -367,11 +367,17 @@ whole (decision 30). They are worth reading before the design goes further.
   whether costs are declared or measured. Also whether a program may add
   placement hints, and if so whether they live outside the program, as
   Halide's schedules do.
-- **Inserting windows and handles.** The section on objects says what the
-  compiler inserts, but whether that insertion works well is untested
-  (decision 31). A draft of the concept map's view, compiled for MegaPad,
-  shows whether the windows come out short and the handles few, and so
-  whether that view is written in the language (decision 32).
+- **Inserting windows and handles** (measured on MegaPad + live LM-1,
+  2026-12-28, `megapad` `e45a38ad`). Uroko Slice 3 implements automatic
+  dual-ABI `/H` wrapper generation, handle-backed `VARIABLE ( holds: ... )`
+  lowering, window bracketing/wait-splitting, and fast-path `OBJ-POLL`
+  re-rooting inside unbounded loops. Compiled on a 10-word Study Concept Map
+  draft in `megapad/tests/test_uroko_managed_data.py` with zero manual
+  windows, handles, or polls, it inserted `5` auto-windows, `2` auto-polls,
+  `4` auto-handles, and `6` `/H` wrappers, surviving both mid-word and 2-core
+  concurrent mid-loop LM-1 moving collections (`2 OBJ-COLLECT`) with `0`
+  leaked handles. That supports writing Study's concept map view in Uroko
+  (decisions 31–32).
 - **Authority and Akashic's words.** Authority reaches code as capability
   values (decision 31), but Akashic's existing words reach devices directly.
   Where that boundary sits is open.
