@@ -594,12 +594,14 @@ updated for the work done since.
   cluster, shared-memory, link, profile, 960 seeded self-consistency/save-
   restore streams, Rev 0.2 link/boot CTL + host-link routing tests, signed
   62-bit fixnum compiler tests, and live boot tests of the 92,680-byte
-  multi-class LM-1 Lisp runtime image serving Classes 1–4). Verilator simulates 63 single-core RTL tests, 16
+  multi-class LM-1 Lisp runtime image serving Classes 1–4). Verilator simulates 64 single-core RTL tests (plus standalone `lm1_ic_table` unit bench), 16
   Verilator-vs-C++ differential randomized streams (exact 32-GPR + `INSTRET`
   match), 40 Rev 0.2 GC movement-engine tests, 36 2-cluster NoC/
   `lm1_chiplet_top` tests, 12 cluster shared-memory/messaging tests, and
-  150 + 158 host-link tests; the FPGA flow stops at synthesis, at about 90K
-  LUTs for one 8-tile cluster.
+  150 + 158 host-link tests; the FPGA flow stops at synthesis, and portable
+  `rtl/core/` now incorporates both D8 tile-logic cleanups (`00a9bba`: shared
+  64×64 multiplier at `16` DSP48E1 + 64-entry 2-way `lm1_sram_sp` IC table at
+  `4.03 kGE` + `1.25 KiB` SRAM, `-53.9%` tile logic vs. `288.9 kGE` baseline).
 
 ### Recent work elsewhere
 
@@ -1757,8 +1759,23 @@ One of the three leading items (Decided). It runs alongside Parts 2 to 7.
     2-cluster NoC/SoC bench (`tb/soc/`), 63/63 single-core, 16/16 diff
     streams, 12/12 cluster, 150/150 + 158/158 link, and 379/379 C++ chiplet
     tests.
-  - Remaining in 8e: full MegaPad-RTL-to-`lm1_chiplet_top` joint simulation
-    and synthesis area check for the FGMT handover / Rev 0.2 core.
+  - **D8 area cleanups landed in portable RTL (2026-12-29, LM1 `00a9bba`):**
+    Replaced the accidental 64×64 + 128×128 dual multiplier in `lm1_alu.sv`
+    with one shared signed 64×64→128 multiplier (Yosys `xc7`: `46`→`16`
+    `DSP48E1`, `-61.2 kGE`/tile) and replaced the 64-entry flip-flop CAM in
+    `lm1_ic_table.sv` (`98.4 kGE`, `10,310` FFs) with a 64-entry 2-way
+    set-associative `lm1_sram_sp` table (32 sets × 2 ways, `1.25 KiB` SRAM,
+    per-set 1-bit LRU, 1-cycle sync lookup matching `lm1_control`'s
+    `S_HDR_WAIT`→`S_IC_DISPATCH` and fixing `CALL.IC` hits in RTL; direct
+    ASIC NAND2: `4.03 kGE`, `263` FFs, `-94.4 kGE`/tile; combined single-tile
+    logic `288.9`→`133.3 kGE`, `-53.9%`). Also removed the obsolete
+    `xilinx7` CAM override and added missing `wr_full`/`rd_empty` ports to
+    `rtl/target/xilinx7/rtl/lm1_msg_queue.sv` (`sv2v` + Yosys `lm1_cluster`
+    hierarchy check clean). Verified by `tb/test_ic_table.sv`, 64/64
+    single-core RTL tests (`65_ic_sram_and_mul`), 16/16 Verilator-vs-C++ diff
+    streams, 12/12 cluster, 36/36 2-cluster NoC/SoC, 150/150 link RTL tests,
+    and `lm1:chiplet_rtl` + `lm1:reuse` (`20261229-122851.458-9ce7`).
+  - Remaining in 8e: full MegaPad-RTL-to-`lm1_chiplet_top` joint simulation.
 
   Two earlier cluster requirements are also done (decided 2026-11-22):
 
