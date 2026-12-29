@@ -5,6 +5,14 @@
 Workshop is the System Practice for learning MegaPad, LM-1, Forth, Uroko, and
 the Akashic libraries from inside the running machine.
 
+## Try the terminal
+
+Focus Control with Alt+2. Type `6 7 * .` beside **Run** and press Enter.
+The terminal shows `42`. Press Up to edit the calculation and Down to
+return to your draft. Type `:help` to see the system commands, or open
+**Command guide** in the System pane. Tab completes a command or an
+operation name after `:call `.
+
 ## Places
 
 - **Workspace** (`/workshop`, writable, roles `documents` and `modules`): your
@@ -25,29 +33,31 @@ File** in Pad (`Ctrl+E`). Desk moves the focus to Control, which shows
 the file's size and selects `vfs://workspace/hello-uroko.f`. The place
 name tells you which copy you are about to use.
 
-1. Press `Ctrl+B` in Control. The machine compiles the source into
+You can also open **Get file from Pad** in Control's System pane.
+
+1. Choose **Build** (`Ctrl+B`). The machine compiles the source into
    `hello-uroko.ft` beside it. Control shows the new file and keeps the
    original source selected.
-2. Press `Ctrl+O` to load the module. Control checks whether the compiled
+2. Choose **Load** (`Ctrl+O`) to load the module. Control checks whether the compiled
    file matches the source. If you changed the source after the build,
    Control loads the newer source.
-3. Press `Ctrl+E` in Control to open the command line. Enter
-   `7 W' SQUARE TASK AWAIT . .`. The result `0 49` gives the status
-   (zero means success) and seven squared. The engine line tells you
-   whether LM-1 or MegaPad ran the task.
-4. Press `Ctrl+T` and open the task with `Enter`. Its word, engine,
-   state and issue number appear in the same history as the answer.
+3. Type `7 W' SQUARE TASK AWAIT . .` beside **Run** and press Enter.
+   In the output `0 49`, zero means success and 49 is seven squared.
+   The task shows whether LM-1 or MegaPad ran it.
+4. Choose **Inspect task** to see the issue number and status in place.
+   You can also press `Ctrl+T` and then Enter.
 
 ## Work with earlier results
 
-Use the arrow keys to select a row. `Enter` on a running component lists
+Press `Ctrl+G` to browse the system or `F6` to browse results. Use the
+arrow keys to select an item. Enter on a running component lists
 its operations. On an operation, `Ctrl+R` shows what it does and `Enter`
 calls it or asks for its arguments. Desk checks the request. If you
 prefer to type, `:call pad.document.active` asks Pad for its active file.
 On the returned file, `Ctrl+F` reveals it in File Explorer and `Ctrl+D`
 opens it in its editor.
 
-Each row has a number. If the file you want is on row `#12`,
+If a file has the reference `#12`,
 `:inspect #12` checks it again and `:build #12` compiles that copy.
 To read its contents in Control, enter `:call fexplorer.file.text #12`.
 File Explorer returns the lines of text. Use the number on your own
@@ -64,7 +74,7 @@ as in `:load /sliding-puzzle-demo.f`.
 | Request cancellation of pending work | Ctrl+K | `:cancel` |
 | Clear the history once requests finish | Ctrl+L | `:clear` |
 
-A star beside a number marks a watch. Watching leaves a task's answer
+**Watching** marks a watch. Watching leaves a task's answer
 for the program to collect. Uroko can reuse a finished task's slot.
 The issue number distinguishes the original task from its successor,
 so cancelling an old result cannot stop a new task. Type `:help` for
