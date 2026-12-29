@@ -13,6 +13,10 @@ decisions taken and the decisions still open, and it sets out the work in
 parts. [d8-sizing-study.md](d8-sizing-study.md) holds the RTL synthesis and
 workload sizing study prepared for open decision D8 (LM1's product scale).
 
+[Stories from building Fantasy Engine](stories.md) collects short accounts
+of discoveries along the way, starting with how one Uroko checker caught a
+bug in the other.
+
 `ideas/` holds one file per topic. Nothing in it is decided. Once an idea is
 decided, it moves into the plan as a decision or a step, and its ideas file
 keeps only what is still open. A dropped idea is deleted, and its reasoning
