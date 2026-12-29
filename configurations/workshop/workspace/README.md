@@ -1,3 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 Daniel Goldman -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Workshop
 
 Workshop is the System Practice for learning MegaPad, LM-1, Forth, Uroko, and
@@ -47,7 +49,9 @@ opens it in its editor.
 
 Each row has a number. If the file you want is on row `#12`,
 `:inspect #12` checks it again and `:build #12` compiles that copy.
-Use the number on your own screen. A command without a number, such as
+To read its contents in Control, enter `:call fexplorer.file.text #12`.
+File Explorer returns the lines of text. Use the number on your own
+screen. A command without a number, such as
 `:load`, uses your selection. You can also enter a module path directly,
 as in `:load /sliding-puzzle-demo.f`.
 
