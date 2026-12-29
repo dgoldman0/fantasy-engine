@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Daniel Goldman
 # SPDX-License-Identifier: Apache-2.0
-# Workshop: the System Practice (Part 7).  Desk opens Pad, Console, File
+# Workshop: the System Practice (Part 7).  Desk opens Pad, Control, File
 # Explorer, and the Agent in tiles.  The system volume carries every
 # Part 1d shipped library (as both .f source and .ft token form) plus the
 # Akashic reference documentation under /docs, bound read-only.  The user
@@ -15,6 +15,9 @@ format = 1
 title = "Workshop"
 description = "The System Practice: read-only shipped libraries and reference docs, writable module workspace, Forth and Uroko console on MegaPad and LM-1, and an Agent that can test code in the sandbox and draft new workspace files for review."
 
+[control]
+session = "forth-uroko"
+
 [practice]
 # The component the Practice names as its agent principal: Desk lends
 # its authority service to it alone.
@@ -25,7 +28,7 @@ agent = "org.akashic.agent"
 component = "org.akashic.pad"
 
 [[practice.entry]]
-component = "org.akashic.console"
+component = "org.akashic.control"
 
 [[practice.entry]]
 component = "org.akashic.fexplorer"
@@ -155,10 +158,10 @@ presets = ["practice-assist"]
 key = "resource"
 bindings = ["workspace"]
 
-# Default place access: Pad, File Explorer, and Console write the learner's
+# Default place access: Pad, File Explorer, and Control write the learner's
 # workspace unless a binding narrows access to read-only.
 [practice.places]
-writers = ["org.akashic.pad", "org.akashic.fexplorer", "org.akashic.console"]
+writers = ["org.akashic.pad", "org.akashic.fexplorer", "org.akashic.control"]
 
 # The learner's writable module workspace: takes both the documents role
 # (where Pad starts untitled files) and the modules role (where Console
@@ -181,7 +184,7 @@ volume = "system"
 folder = "/"
 access = "read-only"
 roles = ["modules"]
-readers = ["org.akashic.pad", "org.akashic.fexplorer", "org.akashic.console"]
+readers = ["org.akashic.pad", "org.akashic.fexplorer", "org.akashic.control"]
 
 # Akashic's library reference documentation on the read-only system volume.
 [[practice.binding]]

@@ -35,11 +35,10 @@ Their names are working names, and the set may change.
   spreadsheets, news and Bluesky feeds, and the Agent, an AI assistant that
   may read, draft and set reminders. It will post or send only what you
   approve.
-- **Workshop**: learning the machine by building with it. There the system's
-  own library sources will be open to read, beside a place for your own code,
-  a console for each of the machine's two programming languages, and a sandbox
-  for trying what you write. The Agent will explain code and help you write
-  it.
+- **Workshop** opens the system's library sources alongside a workspace for
+  your own code. In Control you can try Forth and Uroko in one console,
+  inspect a task and see which engine ran it. The Agent can explain code
+  and test it in a sandbox.
 - **Study**: one subject's documents, feeds, notes and spreadsheets, with a
   growing map of the subject's ideas. The Agent will summarize the material,
   citing the sources you gathered.

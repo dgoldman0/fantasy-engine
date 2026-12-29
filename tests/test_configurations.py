@@ -245,17 +245,18 @@ def test_study_corpus_has_pdfs_and_complete_licence_manifest():
 
 def test_workshop_ships_and_protects_installed_libraries():
     """Workshop ships every Part 1d library (source + token form) and reference
-    docs read-only, opens Pad/Console/Explorer/Agent, binds the modules role on
+    docs read-only, opens Pad/Control/Explorer/Agent, binds the modules role on
     workspace and libraries, and restricts Agent file creation to workspace."""
 
     workshop_cfg = SHIPPED / "workshop" / "configuration.toml"
     assert workshop_cfg in CONFIGURATIONS
     parsed = tomllib.loads(workshop_cfg.read_text(encoding="utf-8"))
     practice = parsed["practice"]
+    assert parsed["control"]["session"] == "forth-uroko"
     entries = [row["component"] for row in practice["entry"]]
     assert entries == [
         "org.akashic.pad",
-        "org.akashic.console",
+        "org.akashic.control",
         "org.akashic.fexplorer",
         "org.akashic.agent",
     ]

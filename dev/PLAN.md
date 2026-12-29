@@ -548,15 +548,15 @@ updated for the work done since.
   in `tests/simulator/test_on_machine_token_builder.py`), and
   `UROKO-TASK-STATS` engine telemetry in `uroko.f`.
 
-### Akashic (`akashic/`, 835 library files across 36 groups)
+### Akashic (`akashic/`, 836 library files across 36 groups)
 
 - The applets are Desk, Pad, File Explorer, Daybook (including its
   score-guided day planner), Grid, Agent, Streams, Library, Concept Map
-  (`org.akashic.conceptmap`), and Workshop Console (`org.akashic.console`),
+  (`org.akashic.conceptmap`), and Control (`org.akashic.control`),
   plus Sound Lab, Observatory, Worlds, and Folio Watch outside `0.1.0`. The
   canonical Desktop opens Pad, Explorer, Daybook, Grid, and Agent, and
-  offers Streams as a built-in. Workshop opens Pad, Console, File Explorer,
-  and Agent; Study opens Library, Pad, and Agent and offers Concept Map
+  offers Streams as a built-in. Workshop opens Pad, Control, File Explorer,
+  and Agent. Study opens Library, Pad, and Agent and offers Concept Map
   beside Explorer, Streams, Grid, and Daybook.
 - Only the test harness builds images: `local_testing/akashic_tui.py`
   (37,370 lines, 160 profiles). A profile's roots expand to their REQUIRE
@@ -1614,7 +1614,8 @@ reference docs, and workspace-scoped `pad.document.create` policy
 Done on 2026-12-29 (MegaPad `c0325904`, `b41edf88`; Akashic `d6e038254`,
 `147763231..9d6e8435e`; `fantasy-engine 81d8cc5..75f5dbd`).
 
-Contents:
+The original Workshop build is the baseline for Part 7a. Its Console
+applet became the Console view in Control.
 
 - every library Part 1d marks as shipping (`toolchain/image/shipped.py`,
   693 `.f` sources with 663 recorded `.ft` token forms beside them) plus

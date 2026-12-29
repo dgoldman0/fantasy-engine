@@ -7,7 +7,7 @@ the Akashic libraries from inside the running machine.
 
 - **Workspace** (`/workshop`, writable, roles `documents` and `modules`): your
   own Forth and Uroko source modules (`.f`) and on-machine compiled token files
-  (`.ft`). Pad opens and saves here; Console loads and compiles modules here.
+  (`.ft`). Pad opens and saves here. Control loads and compiles modules here.
 - **Libraries** (`/` on the read-only system volume, role `modules`): every
   shipped Akashic library in both `.f` source and `.ft` token form. Open any
   source in Pad or Explorer to study it, or `REQUIRE` it from your modules.
@@ -15,7 +15,21 @@ the Akashic libraries from inside the running machine.
 - **Reference** (`/docs` on the read-only system volume): Akashic's library
   reference documentation.
 
-## Using Console
+## Using Control
+
+Workshop opens Control in its Console view. The **View** menu also lets you
+inspect activity and check files through the services Desk makes available.
+
+- Use `Ctrl+Y` for **Activity**. Select a component or a task with the
+  arrow keys and press `Enter` to inspect it. A task shows the word it runs,
+  the engine, and its state. `Ctrl+K` cancels an inspected pending task.
+  `Ctrl+R` reads the current state again.
+- Use `Ctrl+S` for **Services**. Select `workspace`, press `Enter` and type
+  `/hello-uroko.f`. Press `Enter` to see the file size. Paths start in the
+  folder you selected, including when you check a read-only library.
+- Use `Ctrl+G` to return to the same **Console** and its transcript.
+
+### Running code in Console
 
 - Press `Enter` or `Ctrl+E` to evaluate a Forth or Uroko expression.
 - Press `Ctrl+B` (or run `:build /hello-uroko.f`) to compile a workspace `.f`
@@ -25,8 +39,14 @@ the Akashic libraries from inside the running machine.
   the `.f` file without rebuilding) or to load a shipped library such as
   `search/sliding-puzzle.f`.
 - When you run a Uroko `TASK` and `AWAIT` its result, Console reports whether
-  the compiler placed the task on **LM-1** (`[Engine: LM-1]`) or **MegaPad**
+  it ran on **LM-1** (`[Engine: LM-1]`) or **MegaPad**
   (`[Engine: MegaPad]`).
+
+Activity shows the tasks Uroko still holds for this session. A pending
+task may be waiting for `AWAIT` to run it on MegaPad or for the session
+to collect its result from LM-1. Inspecting it leaves that result alone.
+Uroko reuses finished task slots, so earlier results can remain in the
+transcript after the task has left Activity.
 
 ## Starter Modules
 
