@@ -531,15 +531,25 @@ updated for the work done since.
   21.6 KiB Lisp runtime (`tests/test_lm1_live_runtime.py`, 2/2: 16/16
   1-engine vs. live 2-engine parity, concurrent tasks, `TASK-CANCEL`,
   Family 8 `EXEC-CODE` + trap recovery, and combined Class 1 + Class 3
-  shared-heap cons reads surviving `2 OBJ-COLLECT`).
+  shared-heap cons reads surviving `2 OBJ-COLLECT`). Wave 3 (2026-12-29,
+  `a7f0181a`, `c0325904`, `b41edf88`) added `--chiplet-config` to
+  `simulator/server.py`, bounded stdout capture (`OUT-CAPTURE-START`/`END`),
+  the on-machine `MFTOKEN1` token builder (`TOKEN-REC-START`/`END` in BIOS
+  and simulator + two-pass KDOS `TOKEN-RECORD-SOURCE`, verified for 3-way
+  byte-for-byte parity across emulator, simulator, and host `TokenRecorder`
+  in `tests/simulator/test_on_machine_token_builder.py`), and
+  `UROKO-TASK-STATS` engine telemetry in `uroko.f`.
 
-### Akashic (`akashic/`, 697 library files in 31 groups)
+### Akashic (`akashic/`, 835 library files across 36 groups)
 
-- The applets are Desk, Pad, File Explorer, Daybook, Grid, Agent, Sound
-  Lab, Streams, Library, Observatory and Worlds. The canonical Desktop opens
-  Pad, Explorer, Daybook, Grid and Agent, and offers Streams as a built-in.
-  It doesn't load Library, Sound Lab, Observatory or Worlds. There is no
-  Forth console applet.
+- The applets are Desk, Pad, File Explorer, Daybook (including its
+  score-guided day planner), Grid, Agent, Streams, Library, Concept Map
+  (`org.akashic.conceptmap`), and Workshop Console (`org.akashic.console`),
+  plus Sound Lab, Observatory, Worlds, and Folio Watch outside `0.1.0`. The
+  canonical Desktop opens Pad, Explorer, Daybook, Grid, and Agent, and
+  offers Streams as a built-in. Workshop opens Pad, Console, File Explorer,
+  and Agent; Study opens Library, Pad, and Agent and offers Concept Map
+  beside Explorer, Streams, Grid, and Daybook.
 - Only the test harness builds images: `local_testing/akashic_tui.py`
   (37,370 lines, 160 profiles). A profile's roots expand to their REQUIRE
   closure. The default build puts each module, in token form, on the ext4
@@ -1582,39 +1592,64 @@ DHCP live check for Anthropic and OpenAI (including OpenAI's first live run)
 remains for manual verification in the viewer when desired.
 
 Done when each of the first four runs from the command and passes its
-journey. Investigation follows the same steps after the alpha. (Workshop
-waits on Part 7; Study's LM1 concept map waits on Part 9f.)
+journey. Investigation follows the same steps after the alpha. All four
+shipped configurations (`everyday`, `publishing`, `study`, and `workshop`)
+now ship under `configurations/` and pass their live physical journeys
+through `fantasy-engine`, including Study's enrolled `study-concepts`
+Practice script and Concept Map offer (`fantasy-engine 4da4a79`, Akashic
+`7c643549e`, `4924d0d54`) and Workshop's read-only shipped libraries,
+reference docs, and workspace-scoped `pad.document.create` policy
+(`fantasy-engine 81d8cc5..75f5dbd`, Akashic `d6e038254..9d6e8435e`).
 
 ### Part 7. The System Practice
 
-Needs Parts 1d, 2 and 5, and the language's first version (decision 32); its
-work on LM1 needs Part 9's link software and the language's LM1 backend.
+Done on 2026-12-29 (MegaPad `c0325904`, `b41edf88`; Akashic `d6e038254`,
+`147763231..9d6e8435e`; `fantasy-engine 81d8cc5..75f5dbd`).
 
 Contents:
 
-- every library Part 1d marks as shipping, as sources and token forms,
-  bound read-only from the system volume, whether or not the Workshop's own
-  applets load it (decided 2026-12-12). Learning the machine is the
-  Workshop's purpose, so it holds the whole set, while every other
-  configuration keeps only the modules its image loads;
-- a writable area on the user volume for the learner's own modules;
-- Pad and Explorer;
-- a console applet for Forth and Uroko, which doesn't exist yet. It loads
-  modules from the user area and shows what they do, and Uroko's tasks
-  show which engine ran them, so both of Leviathan's engines can be learned
-  through one language (decision 44);
-- the building of token files on the machine, so that a learner's module
-  loads from its compiled form as the shipped libraries do (Decided,
-  2026-11-11; Part 2);
-- the library reference, readable from inside the system.
+- every library Part 1d marks as shipping (`toolchain/image/shipped.py`,
+  693 `.f` sources with 663 recorded `.ft` token forms beside them) plus
+  Akashic's `/docs` library reference, bound read-only from the system
+  volume (`[volumes.system] keep-source = true`,
+  `all-shipped-libraries = true`, `[[volumes.system.folder]] path = "/docs"`),
+  while other configurations keep only the modules they load;
+- a writable `/workshop` area on the user volume (`workspace`, roles
+  `documents` and `modules`) seeded with `README.md`, `hello-uroko.f`,
+  `lm1-task-demo.f`, and `sliding-puzzle-demo.f`, plus read-only bindings
+  for `libraries` (role `modules`) and `docs` (role `reference`);
+- Pad, Console, File Explorer, and Agent (with `pad.document.create`
+  narrowed strictly to `workspace` per decision 43, and
+  `org.akashic.sandbox/test` offloaded to LM-1);
+- Workshop Console (`org.akashic.console`,
+  `akashic/tui/applets/console/console.{uidl,f}`): ordinary UIDL and
+  canonical widgets (`LST-LOG` transcript, `PRM` prompt, status bar) with
+  zero renderer-specific APIs, synchronous evaluation bracketed in BIOS
+  `OUT-CAPTURE-START`/`END` (zero stray UART bytes), strict Practice
+  `modules`-role lookup via `org.akashic.practice.bindings` (`PBND-ROLE-NEXT`
+  / `PLSET-FIND` / `PLACE-OPEN`, never reading generic `documents`), `.ft`
+  preference with stale-source fallback, read-only system-library `REQUIRE`
+  delegation, and live `[Engine: LM-1]` vs. `[Engine: MegaPad]` reporting
+  via late-bound `UROKO-TASK-STATS` (`local_testing/test_console_applet.py`,
+  4/4, run `20261229-143323.464-b609`);
+- on-machine `MFTOKEN1` token building (`OUT-CAPTURE-START`/`END` and
+  `TOKEN-REC-START`/`END` in `bios.asm` and `simulator/`, plus KDOS
+  `TOKEN-RECORD-SOURCE` in `kdos.f` §13b and atomic `PLACE-VREPL!` writes in
+  Console), matching host `TokenRecorder` byte-for-byte across real BIOS
+  emulator and hosted simulator (`tests/simulator/test_on_machine_token_builder.py`,
+  run `20261229-140925.377-7671`).
 
-Its authority covers reading the library sources, writing only in the user
-area, and loading modules from there.
-
-Done when a learner can open a shipped library's source, write a module that
-uses it, load it and watch it run, write a Uroko module whose task the
-compiler places on LM1 and watch that run too, and nothing inside the system
-can change the installed libraries.
+Verified end to end by Workshop's live physical journey through
+`fantasy-engine` (`local_testing/rich_terminal_workshop_journey.py`, 31
+stages, 61 frames, 1m 39s): File Explorer browses `Workspace`, `Libraries`
+(`search/`, `cbor/`), and `Reference` (`/docs`); Pad authors and saves a
+new Uroko module (`/pad-task.f` defining `U: CUBE`); Console compiles
+`/pad-task.ft` on-machine, loads it from token form, and runs
+`5 W' CUBE TASK AWAIT . .` live on LM-1 (`0 125`, `[Engine: LM-1]`);
+Console refuses to build a token file on read-only `Libraries`
+(`Workspace is read-only`); Console loads `/sliding-puzzle-demo.f`
+(`REQUIRE search/sliding-puzzle.f`) and solves the 8-puzzle (`-1 4`); and
+`e2fsck` passes the replayed user volume.
 
 ### Part 8. The LM1 chiplet
 
@@ -1866,9 +1901,13 @@ in the language (decision 32), which the Workshop teaches (decision 44).
   `docs/chiplet-link.md` §8, loaded in userland via `ENTER-USERLAND` like
   `networking.f` and `rich-terminal.f`, 0 checker findings), while `uroko.f`
   wires `TASK`/`AWAIT`/`TASK-DONE?`/`TASK-CANCEL` directly onto live LM-1
-  Class 3 tasks with one-engine fallback parity. System composition loading
-  `chiplet.f` into Desk boot remains with Desk's first Leviathan applet/job
-  wiring.
+  Class 3 tasks with one-engine fallback parity. Completed on 2026-12-29
+  (LM1 `440c1b3`, MegaPad `a7f0181a`, Akashic `54d44273a`, `fantasy-engine
+  2e6bf3c`): Desk boot composition stages `chiplet.f` and `lm1-runtime.bin`
+  automatically (plus `uroko.f` when `console.f` is composed), boots LM-1
+  on port 0 when present while degrading cleanly without a chiplet, and
+  `desk.f` polls `CHIPLET-TILE-POLL` and `CHIPLET-OBJ-POLL` in its tick
+  loop.
 - **9b.** Akashic gets a library that hands work to the chiplet through that
   module's public interface. As with `rich-terminal.f`, Akashic doesn't
   REQUIRE a path into MegaPad or copy the module. Built on 2026-12-29
@@ -1906,10 +1945,14 @@ in the language (decision 32), which the Workshop teaches (decision 44).
   typed MAP+loop+helper plans, divide-by-zero traps, explicit aborts,
   instruction exhaustion, and scalar linear-memory plans on class, detail,
   aux, usage counters, and canonical `value-codec.md` output bytes
-  (`fantasy_engine.testing` run `20261229-100711.457-6bbe`). Remaining in 9c:
-  connecting Desk's `sandbox-job-service.f` and boot composition so applet
-  jobs offload through the normal Desk path, and running the broader sandbox
-  conformance suite on LM1 before switching default execution.
+  (`fantasy_engine.testing` run `20261229-100711.457-6bbe`). Completed on
+  2026-12-29 (Akashic `54d44273a`): `sandbox-job-service.f` offloads
+  verified runnable jobs to LM-1 via `SBOX-CHIP-DISPATCH-TYPED` with
+  automatic fallback to local MegaPad execution when no chiplet is attached,
+  and `local_testing/test_sandbox_lm1_conformance.py` recovers bit-for-bit
+  parity with MegaPad's reference `sandbox/vm.f` across 70/70 golden
+  conformance cases and 8 sweeps (`fantasy_engine.testing` run
+  `20261229-162110.193-da0e`).
 - **9d. Managed data.** Through the library in 9b, Desk code creates LM1
   objects in shared memory, and LM1's collector frees whatever nothing uses.
   Forth code works with these objects under four rules:
@@ -1962,9 +2005,16 @@ in the language (decision 32), which the Workshop teaches (decision 44).
   managed-data handles inside short `CHIPLET-OBJ-OPEN`/`CLOSE` windows,
   survive full moving GC (`2 OBJ-COLLECT`), and release every handle on
   `CMAP-CLOSE` / `CHIPLET-OWNER-RELEASE` (verified live in
-  `local_testing/test_leviathan_live_e2e.py`). Remaining in 9d: Study's
-  Desk concept-map applet view and applet-close journey over live managed
-  data.
+  `local_testing/test_leviathan_live_e2e.py`). Completed on 2026-12-29
+  (Akashic `7c643549e`, `4924d0d54`; `fantasy-engine 4da4a79`): Study's
+  Concept Map Desk applet (`org.akashic.conceptmap`,
+  `akashic/tui/applets/conceptmap/conceptmap.{uidl,f}`) runs through
+  ordinary UIDL and canonical widgets over live LM-1 handles surviving
+  moving GC, releases every handle and registered tile scorer on applet
+  shutdown (`local_testing/test_conceptmap_applet.py`, run
+  `20261229-162110.193-da0e`), and is offered beside the enrolled
+  `org.akashic.script.study-concepts` Practice script in Study's
+  configuration and live physical journey.
 - **9e. The Lisp console** waits for a later release (decision 44).
 - **9f. Score-guided search** (Decided 2026-11-20). Akashic gets a library,
   written in the language, through which a program explores a tree of
@@ -2001,8 +2051,19 @@ in the language (decision 32), which the Workshop teaches (decision 44).
   `SSEARCH-RANK`, and `CMAP-FEEDBACK` (`SSEARCH-LEARN-MARGIN-STEP`) for
   score-guided link suggestions (`local_testing/test_concept_map.py`, 9/9;
   live E2E 3/3; `fantasy_engine.testing` run `20261229-100711.457-6bbe`).
-  Remaining in 9f: Daybook's day planner and Desk applet journeys for Study
-  and Daybook.
+  Completed on 2026-12-29 (Akashic `38a5e4554`, `7c643549e`, `92311c557`,
+  `4924d0d54`; `fantasy-engine 81d8cc5..75f5dbd`): Daybook's caller-bounded
+  score-guided day planner (`akashic/tui/applets/daybook/planner.f` + `Plan`
+  menu/`F5` in `daybook.{uidl,f}`) plans open tasks over `SSEARCH-BEAM` +
+  `SSEARCH-KERNEL-LINEAR` on 6 named features, supports alternative plans
+  and margin-step preference learning, applies schedules idempotently, and
+  releases its scorer and workspace on shutdown
+  (`local_testing/test_daybook_planner.py`, 6/6, run
+  `20261229-162110.193-da0e`); Study's Concept Map applet presents
+  score-guided link suggestions over `CMAP-SUGGEST`; Workshop's
+  `sliding-puzzle-demo.f` passes live in Workshop's physical journey; and
+  the canonical Desktop (shipping + `--linked`), Study, and Workshop
+  physical journeys all pass.
 
 Done when, through Desk's normal path:
 
@@ -2120,9 +2181,22 @@ or before a chip is made, a lawyer reviews the licensing.
   `scripts/study-concepts.f`, and the all-4-classes live Leviathan E2E suite
   on 2026-12-29 in LM1 `00769ec`, MegaPad `ab75dddf`, and Akashic
   `45936b005`, verified in `fantasy_engine.testing` run
-  `20261229-100711.457-6bbe`, 30/30 targeted units). Desk boot/job-service
-  integration for 9c, Study's concept-map applet and Daybook's day planner,
-  and Part 7's Workshop console and on-machine token builder follow next.
+  `20261229-100711.457-6bbe`, 30/30 targeted units). Wave 3 landed on
+  2026-12-29 (LM1 `440c1b3`, MegaPad `a7f0181a..b41edf88`, Akashic
+  `54d44273a..9d6e8435e`, `fantasy-engine 2e6bf3c..75f5dbd`), completing
+  Parts 7 and 9a–9f: Leviathan Desk boot composition and `sandbox-job-service.f`
+  LM-1 offload (70/70 golden sandbox conformance cases + 8 sweeps bit-for-bit
+  parity), Study's Concept Map Desk applet and `study-concepts` enrollment,
+  Daybook's score-guided day planner, MegaPad bounded `OUT-CAPTURE` and
+  on-machine `MFTOKEN1` token building (3-way byte-for-byte parity),
+  Workshop Console (`org.akashic.console`, respecting the Practice `modules`
+  binding role), `configurations/workshop/` with all Part 1d shipped
+  libraries (663 `.ft` beside 693 `.f`) and `/docs`, and live physical
+  journeys for Workshop, Study, and canonical Desktop (shipping +
+  `--linked`), verified with 14/14 targeted closing units (`runs
+  20261229-162110.193-da0e`, `20261229-162629.160-e79c`, and
+  `20261229-162857.359-ef15`). Part 10 (user documentation) and Part 11
+  (qualification and release) follow next.
 - Part 6 needs Parts 4 and 5. Part 7 needs Parts 1d, 2 and 5 and the
   language's first version. Part 9 needs
   Part 5 and Parts 3d, 8c and 8d, and 9f also needs Parts 3a and 3f and the
