@@ -555,7 +555,7 @@ updated for the work done since.
   in `tests/simulator/test_on_machine_token_builder.py`), and
   `UROKO-TASK-STATS` engine telemetry in `uroko.f`.
 
-### Akashic (`akashic/`, 839 library files across 36 groups)
+### Akashic (`akashic/`, 840 library files across 36 groups)
 
 - The applets are Desk, Pad, File Explorer, Daybook (including its
   score-guided day planner), Grid, Agent, Streams, Library, Concept Map
@@ -1623,7 +1623,8 @@ Done on 2026-12-29 (MegaPad `c0325904`, `b41edf88`; Akashic `d6e038254`,
 
 The original Workshop build is the baseline for Part 7a. Its Console
 applet became a view in Control, then the command line of the unified
-session in Part 7b.
+session in Part 7b. Part 7c gives that session a visible terminal and
+a browser for the running system.
 
 - every library Part 1d marks as shipping (`toolchain/image/shipped.py`,
   693 `.f` sources with 663 recorded `.ft` token forms beside them) plus
@@ -1785,6 +1786,41 @@ Closing run `20261229-180149.383-e281` passed four units and reused
 13 passes with matching inputs. Akashic's acceptance record in
 `local_testing/evidence/control-workshop-20261229.md` identifies each
 source run and the checks for grants, request completion and task identity.
+
+#### Part 7c. Control's terminal and system browser
+
+**Complete, 2026-12-29** (decision 47).
+
+Control shows an editable command line from the first frame. The
+system browser lists running components and granted places alongside
+recent work. A person can start with a command, open a component to
+find an operation or ask Pad for its saved file. The selected result
+determines the actions under the history. Selecting a task and asking
+for details expands that task in place.
+
+Akashic `48776f54c` introduced the UIDL layout, sectioned browser,
+result cards and growing input field. Akashic `e91bec8f2` separates
+the text and value of each result. Akashic `786942d1f` updates actions
+before paint, so a file reply can replace the controls for an earlier
+task immediately. Akashic `49eed6cb5` follows registry membership and
+place revisions and preserves the browser selection by identity. The
+Workshop guide in Fantasy Engine `770b74fe` starts with a calculation
+and follows a module from Pad to a running task.
+
+On those last two revisions, Workshop passed 45 physical milestones.
+Typing `6 7 * .` immediately after focus and clicking **Run** returned
+`42`. Building a saved source preserved its reference. The compiled
+module produced `0 125` on LM-1. Control completed a Pad operation
+name, recalled the command, requested the file's text by reference and
+retrieved the file again through the browser. The canonical Desktop
+passed 55 milestones. Both used the native simulator, checked
+initial and final CELL frames and passed the user filesystem check
+after journal replay.
+
+Targeted run `20261229-185034.983-668f` passed four units and reused
+nine passes with matching inputs. Akashic's acceptance record in
+`local_testing/evidence/control-terminal-20261229.md` identifies the
+source runs, the inspected frames and the limits of the checks.
 
 ### Part 8. The LM1 chiplet
 
@@ -2333,8 +2369,9 @@ or before a chip is made, a lawyer reviews the licensing.
   `20261229-162857.359-ef15`). Part 7a moved that session into Control
   and verified Activity, inspection and service interaction. Part 7b
   unified them in one session and verified calls in both directions
-  through Desk. Part 10 covers user documentation and Part 11 covers
-  qualification and release.
+  through Desk. Part 7c verified first use, selection, command editing
+  and applet interaction in the terminal and system browser. Part 10
+  covers user documentation and Part 11 covers qualification and release.
 - Part 6 needs Parts 4 and 5. Part 7 needs Parts 1d, 2 and 5 and the
   language's first version. Part 9 needs
   Part 5 and Parts 3d, 8c and 8d, and 9f also needs Parts 3a and 3f and the
