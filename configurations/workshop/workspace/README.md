@@ -10,7 +10,7 @@ the Akashic libraries from inside the running machine.
 Focus Control with Alt+2. Type `6 7 * .` beside **Run** and press Enter.
 The terminal shows `42`. Press Up to edit the calculation and Down to
 return to your draft. Type `:help` to see the system commands, or open
-**Command guide** in the System pane. Tab completes a command or an
+**Command guide** in the System browser. Tab completes a command or an
 operation name after `:call `.
 
 ## Places
@@ -33,7 +33,7 @@ File** in Pad (`Ctrl+E`). Desk moves the focus to Control, which shows
 the file's size and selects `vfs://workspace/hello-uroko.f`. The place
 name tells you which copy you are about to use.
 
-You can also open **Get file from Pad** in Control's System pane.
+You can also open **Get file from Pad** in Control's System browser.
 
 1. Choose **Build** (`Ctrl+B`). The machine compiles the source into
    `hello-uroko.ft` beside it. Control shows the new file and keeps the
@@ -50,7 +50,8 @@ You can also open **Get file from Pad** in Control's System pane.
 ## Work with earlier results
 
 Press `Ctrl+G` to browse the system or `F6` to browse results. Use the
-arrow keys to select an item. Enter on a running component lists
+arrow keys to select an item, then press Enter. You can also double-click
+an item. Opening a running component lists
 its operations. On an operation, `Ctrl+R` shows what it does and `Enter`
 calls it or asks for its arguments. Desk checks the request. If you
 prefer to type, `:call pad.document.active` asks Pad for its active file.
