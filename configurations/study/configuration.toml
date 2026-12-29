@@ -47,10 +47,14 @@ component = "org.akashic.grid"
 [[practice.offer]]
 component = "org.akashic.daybook"
 
+[[practice.offer]]
+component = "org.akashic.conceptmap"
+
 # The residents Desk runs before any lens, in order, with the shell roles
 # each may take.  The Agent's comes first, so Desk ticks its runtime and
 # dispatcher before Daybook's reminders.  Library's holds Library's store
-# and answers Library's operations even if its lens is closed.
+# and answers Library's operations even if its lens is closed.  The script
+# runner follows approved Practice scripts' change feeds.
 [[practice.resident]]
 component = "org.akashic.agent"
 roles = ["notice", "status", "prompt", "focus"]
@@ -62,6 +66,10 @@ roles = ["notice"]
 [[practice.resident]]
 component = "org.akashic.library.applet"
 roles = []
+
+[[practice.resident]]
+component = "org.akashic.practice.scripts"
+roles = ["notice"]
 
 # The Agent's presets, each under the Agent's selector for it.  Study
 # raises the read and assist presets to 16 tool calls and 262,144 bytes of
@@ -148,6 +156,31 @@ presets = ["practice-read", "practice-assist"]
 [[practice.operation.scope]]
 key = "collection"
 bindings = ["corpus", "summaries"]
+revision = "collection_domain_revision"
+digest = "request_digest"
+
+# Corpus change feed and read-only exact document read for the concepts
+# Practice script, strictly scoped to the bound corpus collection (policy
+# rows 0 and 1 for concepts; never mutates the corpus).
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.collection.changes"
+effects = ["observe"]
+scripts = ["concepts"]
+
+[[practice.operation.scope]]
+key = "collection"
+bindings = ["corpus"]
+
+[[practice.operation]]
+component = "org.akashic.library.applet"
+operation = "library.document.read"
+effects = ["observe"]
+scripts = ["concepts"]
+
+[[practice.operation.scope]]
+key = "collection"
+bindings = ["corpus"]
 revision = "collection_domain_revision"
 digest = "request_digest"
 
@@ -255,8 +288,30 @@ effects = ["observe"]
 presets = ["practice-assist"]
 scope = "any"
 
+# A pure Practice script that watches newly added or captured corpus
+# documents and proposes Study concepts with exact source revision
+# provenance without mutating the corpus.
+[[practice.script]]
+name = "concepts"
+label = "Concept proposals for new corpus captures"
+engine = "native"
+code = "org.akashic.script.study-concepts"
+steps = 4
+calls = 2
+changes = 1
+time-ms = 60000
+disclosure = 131072
+backlog = 16
+
+[[practice.script.trigger]]
+feed = "library.collection.changes"
+component = "org.akashic.library.applet"
+binding = "corpus"
+kinds = ["added", "captured"]
+
 # Services Desk lends beyond the component they belong to: the resource
-# owner directory to Library and Pad.
+# owner directory to Library and Pad, and the view of the Practice's
+# scripts to the script runner.
 [[practice.lend]]
 service = "org.akashic.runtime.resource-owners"
 component = "org.akashic.library.applet"
@@ -265,19 +320,28 @@ component = "org.akashic.library.applet"
 service = "org.akashic.runtime.resource-owners"
 component = "org.akashic.pad"
 
+[[practice.lend]]
+service = "org.akashic.practice.scripts-view"
+component = "org.akashic.practice.scripts"
+
 # The one component that may publish Library's documents owner.
 [[practice.publisher]]
 owner = "org.akashic.library"
 component = "org.akashic.library.applet"
 
 # Scheduled work: Daybook hands approved Agent runs (such as reading one
-# exact corpus document) to Desk's broker, and the Agent's handler runs them.
+# exact corpus document) to Desk's broker, and the script runner dispatches
+# approved Practice script runs.
 [practice.dispatch]
-sources = ["org.akashic.daybook"]
+sources = ["org.akashic.daybook", "org.akashic.practice.scripts"]
 
 [[practice.dispatch.handler]]
 action = "agent.run.request"
 component = "org.akashic.agent"
+
+[[practice.dispatch.handler]]
+action = "practice.script.run"
+component = "org.akashic.practice.scripts"
 
 # Default place access: Pad and File Explorer write places unless a
 # binding names its own readers and writers.
@@ -352,11 +416,10 @@ url = "https://www.esa.int/rssfeed/Our_Activities/Space_Science"
 providers = ["anthropic", "openai"]
 
 [machine]
-# MegaPad's external memory, and its full cores.  One core runs all that
-# Study holds today; link suggestions (Part 9f), when they land, score on
-# a second.
+# MegaPad's external memory, and its full cores (two cores for Desk and
+# borrowed tile / worker offload).
 memory-mib = 384
-cores = 1
+cores = 2
 
 [volumes.user]
 # The user's own volume: holds Sources (~745 KiB), Notes, Library's
