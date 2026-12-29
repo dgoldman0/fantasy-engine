@@ -15,38 +15,56 @@ the Akashic libraries from inside the running machine.
 - **Reference** (`/docs` on the read-only system volume): Akashic's library
   reference documentation.
 
-## Using Control
+## Send a saved file to Control
 
-Workshop opens Control in its Console view. The **View** menu also lets you
-inspect activity and check files through the services Desk makes available.
+Open `hello-uroko.f` in Pad. The module defines two Uroko words, `DOUBLE`
+and `SQUARE`. If you edit it, save it first. Choose **Build → Inspect Saved
+File** in Pad (`Ctrl+E`). Desk moves the focus to Control, which shows
+the file's size and selects `vfs://workspace/hello-uroko.f`. The place
+name tells you which copy you are about to use.
 
-- Use `Ctrl+Y` for **Activity**. Select a component or a task with the
-  arrow keys and press `Enter` to inspect it. A task shows the word it runs,
-  the engine, and its state. `Ctrl+K` cancels an inspected pending task.
-  `Ctrl+R` reads the current state again.
-- Use `Ctrl+S` for **Services**. Select `workspace`, press `Enter` and type
-  `/hello-uroko.f`. Press `Enter` to see the file size. Paths start in the
-  folder you selected, including when you check a read-only library.
-- Use `Ctrl+G` to return to the same **Console** and its transcript.
+1. Press `Ctrl+B` in Control. The machine compiles the source into
+   `hello-uroko.ft` beside it. Control shows the new file and keeps the
+   original source selected.
+2. Press `Ctrl+O` to load the module. Control checks whether the compiled
+   file matches the source. If you changed the source after the build,
+   Control loads the newer source.
+3. Press `Ctrl+E` in Control to open the command line. Enter
+   `7 W' SQUARE TASK AWAIT . .`. The result `0 49` gives the status
+   (zero means success) and seven squared. The engine line tells you
+   whether LM-1 or MegaPad ran the task.
+4. Press `Ctrl+T` and open the task with `Enter`. Its word, engine,
+   state and issue number appear in the same history as the answer.
 
-### Running code in Console
+## Work with earlier results
 
-- Press `Enter` or `Ctrl+E` to evaluate a Forth or Uroko expression.
-- Press `Ctrl+B` (or run `:build /hello-uroko.f`) to compile a workspace `.f`
-  module into an on-machine `MFTOKEN1` `.ft` token file.
-- Press `Ctrl+O` (or run `:load /hello-uroko.f`) to load a workspace module
-  from its `.ft` token form (automatically falling back to source if you edit
-  the `.f` file without rebuilding) or to load a shipped library such as
-  `search/sliding-puzzle.f`.
-- When you run a Uroko `TASK` and `AWAIT` its result, Console reports whether
-  it ran on **LM-1** (`[Engine: LM-1]`) or **MegaPad**
-  (`[Engine: MegaPad]`).
+Use the arrow keys to select a row. `Enter` on a running component lists
+its operations. On an operation, `Ctrl+R` shows what it does and `Enter`
+calls it or asks for its arguments. Desk checks the request. If you
+prefer to type, `:call pad.document.active` asks Pad for its active file.
+On the returned file, `Ctrl+F` reveals it in File Explorer and `Ctrl+D`
+opens it in its editor.
 
-Activity shows the tasks Uroko still holds for this session. A pending
-task may be waiting for `AWAIT` to run it on MegaPad or for the session
-to collect its result from LM-1. Inspecting it leaves that result alone.
-Uroko reuses finished task slots, so earlier results can remain in the
-transcript after the task has left Activity.
+Each row has a number. If the file you want is on row `#12`,
+`:inspect #12` checks it again and `:build #12` compiles that copy.
+Use the number on your own screen. A command without a number, such as
+`:load`, uses your selection. You can also enter a module path directly,
+as in `:load /sliding-puzzle-demo.f`.
+
+| To do this | Keys | Command |
+| --- | --- | --- |
+| List the running system | Ctrl+Y | `:list` |
+| Find a place and check a path | Ctrl+S, select a place, Enter | `:file vfs://workspace/hello-uroko.f` |
+| Watch a component or a pending task | Ctrl+W | `:watch` |
+| Stop watching | Ctrl+W again | `:unwatch` |
+| Request cancellation of pending work | Ctrl+K | `:cancel` |
+| Clear the history once requests finish | Ctrl+L | `:clear` |
+
+A star beside a number marks a watch. Watching leaves a task's answer
+for the program to collect. Uroko can reuse a finished task's slot.
+The issue number distinguishes the original task from its successor,
+so cancelling an old result cannot stop a new task. Type `:help` for
+the command list.
 
 ## Starter Modules
 

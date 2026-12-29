@@ -36,9 +36,10 @@ Their names are working names, and the set may change.
   may read, draft and set reminders. It will post or send only what you
   approve.
 - **Workshop** opens the system's library sources alongside a workspace for
-  your own code. In Control you can try Forth and Uroko in one console,
-  inspect a task and see which engine ran it. The Agent can explain code
-  and test it in a sandbox.
+  your own code. Send a saved module from Pad to Control to build and load
+  it. You can run Forth and Uroko, inspect the task that produced an
+  answer and ask other running applets to work with the file. The Agent
+  can explain code and test it in a sandbox.
 - **Study**: one subject's documents, feeds, notes and spreadsheets, with a
   growing map of the subject's ideas. The Agent will summarize the material,
   citing the sources you gathered.
