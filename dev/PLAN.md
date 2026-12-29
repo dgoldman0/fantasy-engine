@@ -506,20 +506,24 @@ updated for the work done since.
 - Its docs specify the chiplet link, the interconnect with LM1 as its first
   chiplet, and managed data, and its emulator and simulator model MegaPad's
   side of the link and a test chiplet (Parts 3d and 8c).
-- `uroko.f` implements Uroko Slices 1–3 on the machine (`c52ee213`,
-  `004602de`, `e45a38ad`, 2026-12-28): the kind/refinement registry
-  (`UROKO-KIND`, parametric `list`/`handle`, named `xt` effects), live
-  `EFFECT` parser for all 44 BIOS/KDOS declarations plus all 35 managed-data
-  §14 and waiting words, the v0.1.0 Word-Value Descriptor Registry
-  (`UROKO-WORD?`/`FLAGS`/`XT`/`XTH`/`BODY`), `{ ... }` static quotations with
-  `CALL` and `OBJ-WITHIN`, `RECORD` declarations backed by real `chiplet.f`
-  `OBJ-SHAPE`/`OBJ-RECORD` (with standalone arena fallback), managed-data
-  checker Rules 1–8 and mechanical `R@`/`R>`-on-`DO`-frame checks
-  (`UERR-R-IN-DO`), and automatic MegaPad lowering (dual-ABI `/H` handle
-  wrappers, handle-backed `VARIABLE ( holds: <managed-kind> )`, window
-  bracketing and wait-splitting, and fast-path `OBJ-POLL` live-ref re-rooting
-  in unbounded loops, verified on a 10-word Study Concept Map trial surviving
-  live LM-1 moving GC in `tests/test_uroko_managed_data.py`).
+- `uroko.f` implements Uroko Slices 1–4 plus the soundness/exception pass on
+  the machine (`c52ee213`, `004602de`, `e45a38ad`, `60043ca9`, `8733afad`,
+  2026-12-28 to 2026-12-29): the kind/refinement registry (`UROKO-KIND`,
+  parametric `list`/`handle`, 2-cell `tiles` span subtype, strictly separate
+  `UK-XT` vs. portable `UK-WORD` / `W'`), live `EFFECT` parser for all 44
+  BIOS/KDOS declarations plus 35 managed-data §14, waiting, and 26 tile
+  words, fail-closed capacity guards (`UERR-LIMIT`), the v0.1.0 Word-Value
+  Descriptor Registry (`UROKO-WORD?`/`FLAGS`/`XT`/`XTH`/`BODY`), `{ ... }`
+  static quotations + `CALL`, `RECORD` over live `chiplet.f` `OBJ-SHAPE`/
+  `OBJ-RECORD` (with standalone arena fallback), managed-data Rules 1–8 and
+  `UERR-R-IN-DO`, exception-safe `_U-SAFE-RUN` automatic MegaPad lowering
+  (`/H` wrappers, handle-backed `VARIABLE`, wait-splitting, `OBJ-POLL`
+  re-rooting, surviving live LM-1 moving GC), `TASK`/`AWAIT`/`TASK-CANCEL`
+  with static `UERR-TASK-RO` input enforcement and one-engine `UTX-ESCAPE`
+  refusal, machine-description placement (`UROKO-MACHINE!`/`UROKO-PLACE`),
+  and on-machine stack-to-LM-1 Lisp S-expression lowering (`UROKO-EMIT-LISP`,
+  `UROKO-EMIT-CLOSURE`, verified 16/16 bit-for-bit against LM-1's compiler
+  and C++ chiplet in `tests/test_lm1_uroko_lowering.py`).
 
 ### Akashic (`akashic/`, 697 library files in 31 groups)
 
@@ -565,22 +569,26 @@ updated for the work done since.
   UCIe-class MegaPad host link with 64-byte bursts on `mp64_extmem` and LM1
   movement engines, required capability mode (Family 8), uniform
   `RAW_MASK[31:0]` with a hardware-bounded untraced raw stack, 2-word extended
-  object headers, and `CTL.RD`/`CTL.WR` hardware controls. Part 8e Slices 1–2
-  (`c65cab0`, `92eba4b`, 2026-12-28) brought the single-core RTL, C++ chiplet
-  module (including `collector.cpp`), and assembler up to Revision 0.2 for
-  `CTL.RD`/`CTL.WR`, privilege mode, uniform `RAW_MASK[31:0]` + User-mode
-  anti-forgery, `FIX.TAG`/`FIX.UNTAG`/`MOV`, bounds-checked raw stack ops,
-  Family 8 required capabilities (`MKCAP`/`CHKCAP`/`NARROW`/`SEAL`/`UNSEAL`,
-  descriptor immutability, zero-allocation RO propagation, User-mode bounded
-  raw loads/stores), and 2-word extended object headers (`HDR_EXTENDED`); the
-  2-cluster 4-endpoint 3-VC hard-QoS NoC, 64-byte burst movement-engine path,
-  and LM-1 top-level wiring remain in Part 8e.
-- All 372 LM-1 tests run directly on the accelerated C++ chiplet module
+  object headers, and `CTL.RD`/`CTL.WR` hardware controls. Part 8e Slices 1–3
+  plus the corrective pass (`c65cab0`, `92eba4b`, `600cb6a`, `616596a`,
+  2026-12-28 to 2026-12-29) brought the RTL, C++ chiplet module, and
+  assembler up to Revision 0.2 across the core ISA (`CTL.RD`/`CTL.WR`,
+  privilege mode, uniform `RAW_MASK[31:0]`, `FIX.TAG`/`FIX.UNTAG`/`MOV`,
+  bounds-checked raw stack, Family 8 required capabilities across all loads,
+  stores, calls, jumps, and atomics, 2-word `HDR_EXTENDED` headers,
+  `POLL.ENGINE`/`AWAIT.ENGINE`), Rev 0.2 movement engines (all 4 mandatory
+  rules + 64-byte bursts), the 4-endpoint 3-VC hard-QoS NoC (`lm1_noc.sv`),
+  and the `T3 + M2` 2-cluster chiplet top-level (`lm1_chiplet_top.sv`), while
+  fixing raw-integer GC safety in `collector.cpp` and restoring `lm1 run
+  --trace`.
+- All 379 LM-1 tests run directly on the accelerated C++ chiplet module
   (including single-core, cluster, shared-memory, link, profile, and 960
-  seeded self-consistency/save-restore streams exercising `OP_CAP`). Verilator
-  simulates 62 single-core RTL tests, 12 cluster shared-memory/messaging
-  tests, and 150 + 158 host-link tests; the FPGA flow stops at synthesis, at
-  about 90K LUTs for one 8-tile cluster.
+  seeded self-consistency/save-restore streams). Verilator simulates 63
+  single-core RTL tests, 16 Verilator-vs-C++ differential randomized streams
+  (exact 32-GPR + `INSTRET` match), 40 Rev 0.2 GC movement-engine tests,
+  36 2-cluster NoC/`lm1_chiplet_top` tests, 12 cluster shared-memory/
+  messaging tests, and 150 + 158 host-link tests; the FPGA flow stops at
+  synthesis, at about 90K LUTs for one 8-tile cluster.
 
 ### Recent work elsewhere
 
@@ -1712,8 +1720,27 @@ One of the three leading items (Decided). It runs alongside Parts 2 to 7.
     Verilator tests (`61_capabilities`, `62_cap_ro_and_raw`,
     `63_extended_header`), 12/12 cluster tests, 150/150 + 158/158 link tests,
     and 372/372 C++ chiplet tests.
-  - To do: 2-cluster 4-endpoint 3-VC hard-QoS NoC + 64-byte burst
-    movement-engine path, and LM1 top-level wiring.
+  - **Corrective pass (2026-12-29, LM1 `600cb6a`):** Fixed `collector.cpp`
+    raw-integer safety (`RAW_MASK` GPR filtering, `[rsp_base, rsp_limit)`
+    exclusion, header-aware old-gen dirty-card scanning), closed capability
+    and `HDR_CAP_DESC` immutability gaps on `CALL.REG`, `JR`, `CAS.TAGGED`,
+    and `FAA` in lockstep across RTL and C++ (`64_cap_calls_atomics`),
+    restored `lm1 run --trace`, and added `tb/run_diff_streams.py` (16/16
+    Verilator-vs-C++ randomized streams matching all 32 GPRs + `INSTRET`).
+  - **Slice 3 (2026-12-29, LM1 `616596a`):** Rev 0.2 movement engines
+    (`lm1_gc_scanner.sv`, `lm1_gc_copier.sv`, `lm1_gc_fixup.sv`,
+    `lm1_gc_engine_top.sv` enforcing all 4 rules: `HDR_EXTENDED`
+    copy-then-flip, layout-aware raw skipping, `[63:51]` shared-heap masking,
+    and home-acknowledged `mem_wr_ack` + 64B bursts), `POLL.ENGINE` /
+    `AWAIT.ENGINE` wired in RTL/C++/assembler, 4-endpoint 3-VC hard-QoS NoC
+    (`rtl/noc/lm1_noc.sv`, `VC2 > VC1 > VC0` with bounded anti-starvation),
+    and `T3 + M2` 2-cluster chiplet top-level (`rtl/soc/lm1_chiplet_top.sv` +
+    updated `lm1_cluster.sv`), verified by 40/40 GC bench (`tb/gc/`), 36/36
+    2-cluster NoC/SoC bench (`tb/soc/`), 63/63 single-core, 16/16 diff
+    streams, 12/12 cluster, 150/150 + 158/158 link, and 379/379 C++ chiplet
+    tests.
+  - Remaining in 8e: full MegaPad-RTL-to-`lm1_chiplet_top` joint simulation
+    and synthesis area check for the FGMT handover / Rev 0.2 core.
 
   Two earlier cluster requirements are also done (decided 2026-11-22):
 
@@ -1730,22 +1757,28 @@ One of the three leading items (Decided). It runs alongside Parts 2 to 7.
     wait on the tile's own memory, answered the next cycle, still holds the
     core. What the hand-over costs in area is not yet synthesized.
 - **8f. Toolchain.** The assembler and compiler follow any ISA changes
-  (`asm.py` / `decode.py` updated for Rev 0.2 core ops and Family 8
-  capabilities in `c65cab0` and `92eba4b`). They build the Lisp runtime image
-  that MegaPad loads.
+  (`asm.py` / `decode.py` updated for Rev 0.2 core ops, Family 8
+  capabilities, and `ENQ.*`/`POLL.ENGINE`/`AWAIT.ENGINE` in `c65cab0`,
+  `92eba4b`, and `616596a`). Open item noted 2026-12-29: `compiler.py` line
+  447 needs signed-range handling for negative fixnum literals when lowering
+  directly from Lisp constants. They build the Lisp runtime image that
+  MegaPad loads.
 - **8g. Verification.** Link conformance tests are shared by the chiplet
   module and both RTL sides. Done: the pure-Python reference emulator
   (`execute.py`, `core.py`, `memory.py`) was retired on 2026-12-28 (`c65cab0`,
   preserved at `archive/lm1-python-emulator-3343e99-20261228`), so all LM1
   unit, RTL-bench, cluster, timing, and stream tests run directly on the
-  accelerated C++ chiplet module and Verilator RTL. Also done: the link's
-  cases form one list, LM1's `tb/link/link_cases.txt`, which the module and
-  both RTL benches run (2026-11-22); managed data's 27 conformance tests
-  (`docs/managed-data.md` §15) run on the chiplet module; and the cluster's
-  memory model is tested on the RTL and chiplet cluster under contention
-  (2026-12-11, LM1 650c2d5). Remaining: close any remaining RTL test gaps in
-  `docs/test_gap_ideas.md` and extend shared conformance tests as Part 8e adds
-  the 2-cluster 4-endpoint NoC and 64-byte burst movement-engine path.
+  accelerated C++ chiplet module and Verilator RTL; Verilator-vs-C++
+  differential randomized streams (`tb/run_diff_streams.py`, 16/16), GC
+  movement-engine tests (`tb/gc/`, 40/40), and 2-cluster NoC/SoC tests
+  (`tb/soc/`, 36/36) landed on 2026-12-29 (`600cb6a`, `616596a`). Also done:
+  the link's cases form one list, LM1's `tb/link/link_cases.txt`, which the
+  module and both RTL benches run (2026-11-22); managed data's 27 conformance
+  tests (`docs/managed-data.md` §15) run on the chiplet module; and the
+  cluster's memory model is tested on the RTL and chiplet cluster under
+  contention (2026-12-11, LM1 650c2d5). Remaining: close any remaining RTL
+  test gaps in `docs/test_gap_ideas.md` and run joint MegaPad-to-`lm1_chiplet_top`
+  end-to-end link verification.
 
 Done when the simulator loads the chiplet module, MegaPad boots the chiplet
 over the link and runs Lisp work sent from KDOS, and both RTL sides pass the
@@ -1950,15 +1983,18 @@ or before a chip is made, a lawyer reviews the licensing.
 - Parts 4 and 5 can proceed alongside them. With Part 2 done, Part 4's
   image builder starts from the ext4 volumes the harness builds.
 - The language (decision 32) starts with the checker, begun on 2026-11-20,
-  and proceeds alongside the three leading parts (Uroko Slices 1–3 in
-  `megapad/uroko.f` landed on 2026-12-28, `c52ee213`, `004602de`, and
-  `e45a38ad`, adding the on-machine kind/word registry, live `EFFECT` parser,
-  `{ ... }` static quotations + `CALL`, managed-data rules 1–8, `RECORD` over
-  live `chiplet.f` `OBJ-SHAPE`, and automatic MegaPad window/handle/poll
-  insertion and `/H` wrappers verified on a live LM-1 moving-GC Study Concept
-  Map trial). The release waits for the part of it that score-guided search
-  needs (9f), and its LM1 backend follows LM1's runtime and compiler (Parts
-  8d and 8f). Study's concept map is written in it (decision 32).
+  and proceeds alongside the three leading parts (Uroko Slices 1–4 plus the
+  soundness pass in `megapad/uroko.f` landed on 2026-12-28 to 2026-12-29,
+  `c52ee213`, `004602de`, `e45a38ad`, `60043ca9`, and `8733afad`, adding the
+  on-machine kind/word registry with strict `UK-WORD`/`UK-XT` split and
+  fail-closed `UERR-LIMIT`, `{ ... }`/`W'`/`CALL`, `RECORD` over live
+  `chiplet.f` `OBJ-SHAPE`, exception-safe `_U-SAFE-RUN` auto window/handle/
+  poll lowering, `TASK`/`AWAIT` with `UERR-TASK-RO` and one-engine
+  `UTX-ESCAPE`, machine-description placement, and on-machine
+  `UROKO-EMIT-LISP` verified 16/16 against LM-1's compiler and C++ chiplet).
+  The release waits for the part of it that score-guided search needs (9f),
+  and live LM-1 task dispatch follows LM1's Lisp runtime image (Parts 8f
+  and 9a/9b). Study's concept map is written in it (decision 32).
 - Part 6 needs Parts 4 and 5. Part 7 needs Parts 1d, 2 and 5 and the
   language's first version. Part 9 needs
   Part 5 and Parts 3d, 8c and 8d, and 9f also needs Parts 3a and 3f and the
