@@ -94,6 +94,7 @@ def test_the_server_runs_the_volumes_the_manifest_names(tmp_path):
     assert option("--rich-terminal-policy") == '{"a":1,"b":2}'
     assert option("--retained-terminal-policy") == '{"c":3}'
     assert option("--chiplet") == str(tmp_path / "lm1" / "chiplet" / "build" / "lm1_chiplet.so")
+    assert option("--chiplet-config") == machines.LEVIATHAN_CHIPLET_CONFIG
     assert "--nic" not in command_line and "--debug-access" not in command_line
 
     networked = dict(MANIFEST, network={"enabled": True, "local_access": True})

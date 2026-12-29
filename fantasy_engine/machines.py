@@ -188,10 +188,21 @@ def _checkout_state(tree: Path) -> dict[str, str]:
             "changes": digest.hexdigest()}
 
 
+# Default LM-1 chiplet configuration for Leviathan machines: all four classes
+# enabled (Class 1 managed-data coexistence + Classes 2-4 booted runtime).
+LEVIATHAN_CHIPLET_CONFIG = "runtime=1,mem=512K,heap_block=0x10000,region_bytes=0x400"
+
+
 def chiplet_module(lm1: Path) -> Path:
     """LM-1's chiplet module, as LM-1's own build leaves it."""
 
     return lm1 / "chiplet" / "build" / "lm1_chiplet.so"
+
+
+def chiplet_runtime_image(lm1: Path) -> Path:
+    """LM-1's bootable multi-class Lisp runtime binary."""
+
+    return lm1 / "chiplet" / "build" / "lm1-runtime.bin"
 
 
 def _megapad_extension(megapad: Path, stem: str) -> bool:
@@ -238,7 +249,12 @@ def environment(source: Trees, scratch: Path | None = None) -> dict[str, str]:
     otherwise be written into the trees and the command's own environment,
     and with SCRATCH the folder for temporary files."""
 
-    values = {**os.environ, "MEGAPAD_ROOT": str(source.megapad), "PYTHONDONTWRITEBYTECODE": "1"}
+    values = {
+        **os.environ,
+        "MEGAPAD_ROOT": str(source.megapad),
+        "LM1_ROOT": str(source.lm1),
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
     if scratch is not None:
         values["TMPDIR"] = str(scratch)
     return values
@@ -397,7 +413,10 @@ def server_command(machine: Machine, source: Trees, built: Mapping, socket_path:
             command += ["--forward", f"{host_port}:{network['forward_port']}"]
     if debug_access:
         command.append("--debug-access")
-    command += ["--chiplet", str(chiplet_module(source.lm1))]
+    command += [
+        "--chiplet", str(chiplet_module(source.lm1)),
+        "--chiplet-config", LEVIATHAN_CHIPLET_CONFIG,
+    ]
     return command
 
 
