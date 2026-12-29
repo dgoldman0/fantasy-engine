@@ -13,7 +13,7 @@
 [configuration]
 format = 1
 title = "Workshop"
-description = "The System Practice: read-only shipped libraries and reference docs, writable module workspace, Forth and Uroko console on MegaPad and LM-1, and an Agent that can test code in the sandbox and draft new workspace files for review."
+description = "The System Practice: read-only shipped libraries and reference docs, writable module workspace, Forth and Uroko terminal on MegaPad and LM-1, and an Agent that can test code in the sandbox and draft new workspace files for review."
 
 [control]
 session = "forth-uroko"
@@ -164,7 +164,7 @@ bindings = ["workspace"]
 writers = ["org.akashic.pad", "org.akashic.fexplorer", "org.akashic.control"]
 
 # The learner's writable module workspace: takes both the documents role
-# (where Pad starts untitled files) and the modules role (where Console
+# (where Pad starts untitled files) and the modules role (where Control
 # loads user modules and builds on-machine .ft token files).
 [[practice.binding]]
 name = "workspace"
@@ -175,7 +175,7 @@ access = "writable"
 roles = ["documents", "modules"]
 
 # Every Part 1d shipped Akashic library (source + .ft token form) on the
-# read-only system volume, bound with the modules role so Console loads
+# read-only system volume, bound with the modules role so Control loads
 # shipped libraries from it and Pad/Explorer inspect sources read-only.
 [[practice.binding]]
 name = "libraries"
