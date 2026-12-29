@@ -466,6 +466,13 @@ All were taken on 2026-10-27, except decisions 35 and 36, taken on
     those views without writing a program. Desk keeps its shell, lifecycle
     and approval duties. Each service owns its state and actions, and the
     active Practice governs access.
+47. Control presents one interactive session (2026-12-29, Part 7b).
+    This replaces the division into views in decision 46. Components,
+    operations, services, files, tasks and requests appear as results a
+    person can select or name in a command. Both routes use the same
+    operations. A configuration can add languages to the session. Control
+    offers operations to its peers and calls theirs through Desk, which
+    retains its responsibilities under decision 46.
 
 ## 3. Open decisions
 
@@ -1660,7 +1667,7 @@ Console refuses to build a token file on read-only `Libraries`
 (`REQUIRE search/sliding-puzzle.f`) and solves the 8-puzzle (`-1 4`); and
 `e2fsck` passes the replayed user volume.
 
-#### Part 7a. Control
+#### Part 7a. Control's first implementation
 
 **First increment complete, 2026-12-29** (decision 46). The Workshop
 journey above is the baseline for these three requirements.
@@ -1725,6 +1732,23 @@ and passed `e2fsck` after journal replay.
 
 Decision 39 still governs profiling. A full debugger, general machine
 administration and additional interpreters are outside this increment.
+
+#### Part 7b. One Control session
+
+The interaction starts with a question about the running system or
+with a resource another component supplies. Results stay in the same
+history as the commands and the language output. Selecting an earlier
+result must still refer to the same instance, grant or task issue.
+Watching work leaves the prompt available and the result with its owner.
+Desk routes calls, applies policy and focuses the destination of a
+navigation request. Receiving a file never runs it.
+
+In Workshop, save a module in Pad, pass the saved file to Control,
+build and load it there, run a task and inspect its engine and outcome.
+Verify the reverse direction with a live call from Control. Check stale
+targets, withdrawn access, cancellation, deferred completion and a
+session without languages, then run the physical Workshop and Desktop
+journeys.
 
 ### Part 8. The LM1 chiplet
 
