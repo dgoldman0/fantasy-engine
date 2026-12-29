@@ -523,7 +523,15 @@ updated for the work done since.
   refusal, machine-description placement (`UROKO-MACHINE!`/`UROKO-PLACE`),
   and on-machine stack-to-LM-1 Lisp S-expression lowering (`UROKO-EMIT-LISP`,
   `UROKO-EMIT-CLOSURE`, verified 16/16 bit-for-bit against LM-1's compiler
-  and C++ chiplet in `tests/test_lm1_uroko_lowering.py`).
+  and C++ chiplet in `tests/test_lm1_uroko_lowering.py`). On 2026-12-29
+  (`1e8df640`, Part 9a), `chiplet.f` gained `_OP-LEND`/`_OP-ASK`, Class 3
+  async Leviathan task dispatch (`LTASK-*`), and Class 4 borrowed tile work
+  (`TILE-SVC-*` with `TACC-RELAY` into the port window), and `uroko.f` wired
+  `TASK`/`AWAIT`/`TASK-DONE?`/`TASK-CANCEL` directly onto LM-1's live booted
+  21.6 KiB Lisp runtime (`tests/test_lm1_live_runtime.py`, 2/2: 16/16
+  1-engine vs. live 2-engine parity, concurrent tasks, `TASK-CANCEL`,
+  Family 8 `EXEC-CODE` + trap recovery, and combined Class 1 + Class 3
+  shared-heap cons reads surviving `2 OBJ-COLLECT`).
 
 ### Akashic (`akashic/`, 697 library files in 31 groups)
 
@@ -581,14 +589,17 @@ updated for the work done since.
   and the `T3 + M2` 2-cluster chiplet top-level (`lm1_chiplet_top.sv`), while
   fixing raw-integer GC safety in `collector.cpp` and restoring `lm1 run
   --trace`.
-- All 379 LM-1 tests run directly on the accelerated C++ chiplet module
-  (including single-core, cluster, shared-memory, link, profile, and 960
-  seeded self-consistency/save-restore streams). Verilator simulates 63
-  single-core RTL tests, 16 Verilator-vs-C++ differential randomized streams
-  (exact 32-GPR + `INSTRET` match), 40 Rev 0.2 GC movement-engine tests,
-  36 2-cluster NoC/`lm1_chiplet_top` tests, 12 cluster shared-memory/
-  messaging tests, and 150 + 158 host-link tests; the FPGA flow stops at
-  synthesis, at about 90K LUTs for one 8-tile cluster.
+- All 394 LM-1 tests (52 batches, updated 2026-12-29 in `bd1a7b3`) run
+  directly on the accelerated C++ chiplet module (including single-core,
+  cluster, shared-memory, link, profile, 960 seeded self-consistency/save-
+  restore streams, Rev 0.2 link/boot CTL + host-link routing tests, signed
+  62-bit fixnum compiler tests, and live boot tests of the 21,624-byte LM-1
+  Lisp runtime image). Verilator simulates 63 single-core RTL tests, 16
+  Verilator-vs-C++ differential randomized streams (exact 32-GPR + `INSTRET`
+  match), 40 Rev 0.2 GC movement-engine tests, 36 2-cluster NoC/
+  `lm1_chiplet_top` tests, 12 cluster shared-memory/messaging tests, and
+  150 + 158 host-link tests; the FPGA flow stops at synthesis, at about 90K
+  LUTs for one 8-tile cluster.
 
 ### Recent work elsewhere
 
@@ -1756,13 +1767,20 @@ One of the three leading items (Decided). It runs alongside Parts 2 to 7.
     the cycles a thread waits, against 20% and 2% without the hand-over. A
     wait on the tile's own memory, answered the next cycle, still holds the
     core. What the hand-over costs in area is not yet synthesized.
-- **8f. Toolchain.** The assembler and compiler follow any ISA changes
-  (`asm.py` / `decode.py` updated for Rev 0.2 core ops, Family 8
-  capabilities, and `ENQ.*`/`POLL.ENGINE`/`AWAIT.ENGINE` in `c65cab0`,
-  `92eba4b`, and `616596a`). Open item noted 2026-12-29: `compiler.py` line
-  447 needs signed-range handling for negative fixnum literals when lowering
-  directly from Lisp constants. They build the Lisp runtime image that
-  MegaPad loads.
+- **8f. Toolchain.** Done on 2026-12-29 (LM1 `bd1a7b3`, with earlier Rev 0.2
+  `asm.py`/`decode.py` updates in `c65cab0`, `92eba4b`, and `616596a`).
+  `compiler.py` now lowers negative and full 62-bit signed fixnum literals
+  cleanly (`phase14_stage9`, 6/6) alongside low-level runtime builtins; the
+  C++ chiplet module implements Rev 0.2 link/boot `CTL` registers
+  (`0x10..0x15`, `0x18..0x1B`), private tile SRAM aliasing, host-link routing
+  for MegaPad lent addresses below 4 GiB, and `runtime=1` + `boot_len > 0`
+  coexistence (`runtime_ctl`, 3/3); and `runtime/boot.s` + `runtime/eval.lisp`
+  + `emu/lm1/runtime_image.py` build the deterministic 21,624-byte bootable
+  LM-1 Lisp runtime image serving Class 3 (`TASK_OP_EVAL_LISP` on-chip
+  S-expression reader & evaluator, Family 8 `MKCAP PERM_X` User-mode
+  `TASK_OP_EXEC_CODE` with trap recovery, `TASK_OP_PING`, `OP_CANCEL`) and
+  optional Class 1 managed-data handoff (`runtime_image`, 6/6, and live
+  MegaPad boot in `megapad/tests/test_lm1_live_runtime.py`, 2/2).
 - **8g. Verification.** Link conformance tests are shared by the chiplet
   module and both RTL sides. Done: the pure-Python reference emulator
   (`execute.py`, `core.py`, `memory.py`) was retired on 2026-12-28 (`c65cab0`,
@@ -1807,14 +1825,26 @@ in the language (decision 32), which the Workshop teaches (decision 44).
   managed-data engine, which serves machines without LM1 and takes the
   shared heap over when LM1 fails (Part 9d). Built so far (2026-11-23):
   `chiplet.f` holds the general words, managed data's words, and MegaPad's
-  own engine as far as taking the heap over when LM1 fails. System
-  composition doesn't load it at boot yet, and the Leviathan vocabulary is
-  still to come. It joins boot together with 9b's
-  library, whose first user settles the owners and the boot cost (decided
-  2026-11-23).
+  own engine as far as taking the heap over when LM1 fails. Expanded on
+  2026-12-29 (MegaPad `1e8df640`): `chiplet.f` now also implements `_OP-LEND`
+  (3) and `_OP-ASK` (4), Class 3 async Leviathan task execution (`LTASK-*`,
+  16 concurrent in-flight slots), Class 4 borrowed tile work (`TILE-SVC-*`
+  with `TACC-RELAY` window delivery and `TILE-SVC-RUN-LOCAL`), and chained
+  port reset/failure hooks (documented in `docs/chiplet-link.md` §8, loaded
+  in userland via `ENTER-USERLAND` like `networking.f` and `rich-terminal.f`),
+  and `uroko.f` wires `TASK`/`AWAIT`/`TASK-DONE?`/`TASK-CANCEL` directly onto
+  live LM-1 Class 3 tasks with one-engine fallback parity. System composition
+  loading `chiplet.f` into Desk boot remains with 9c/9d's first Desk caller.
 - **9b.** Akashic gets a library that hands work to the chiplet through that
   module's public interface. As with `rich-terminal.f`, Akashic doesn't
-  REQUIRE a path into MegaPad or copy the module.
+  REQUIRE a path into MegaPad or copy the module. Built on 2026-12-29
+  (Akashic `208e45508`): `akashic/runtime/chiplet-bridge.f` (44/44 inferred,
+  0 checker findings) dynamically binds `chiplet.f`'s 25-word public ABI via
+  `FIND` in `CHIPLET-BIND!`, degrades cleanly to `CHIPLET-E-ABSENT` when
+  absent, provides owner-scoped handle and tile-scorer cleanup
+  (`CHIPLET-OWNER-RELEASE`) with caller-bounded scorer storage and local
+  group-framed fallback, and passes `local_testing/test_chiplet_bridge.py`
+  (6/6) plus live LM-1 dispatch in `megapad/tests/test_lm1_live_runtime.py`.
 - **9c. The sandbox on LM1.** LM1 gets an engine that runs verified sandbox
   plans with the same results, limits and budgets as the MegaPad engine. The
   job service lends runnable jobs to LM1 the way it lends them to worker
@@ -1884,7 +1914,20 @@ in the language (decision 32), which the Workshop teaches (decision 44).
   on the machine from the user's own choices. Its first users are Study's
   link suggestions and Daybook's day planner, and a sliding-tile puzzle
   solver among the Workshop's examples tests it end to end. Akashic's
-  `docs/search/scored-search.md` holds the design.
+  `docs/search/scored-search.md` holds the design. Core library and puzzle
+  solver built on 2026-12-29 (Akashic `208e45508`):
+  `akashic/search/scored-search.f` (109/109 inferred, 0 checker findings)
+  implements caller-bounded search workspaces, all three MegaPad hardware
+  tile-engine scoring kernels (`SSEARCH-KERNEL-LINEAR`,
+  `SSEARCH-KERNEL-NET2`, `SSEARCH-KERNEL-SIMILAR`, verified bit-for-bit
+  against Python references), deterministic on-machine weight learning
+  (`SSEARCH-LEARN-STEP`), and deterministic `SSEARCH-RANK`, `SSEARCH-BEAM`,
+  and `SSEARCH-BEST-FIRST` with path extraction; `akashic/search/
+  sliding-puzzle.f` (24/24 inferred, 0 findings) solves the 3×3 sliding-tile
+  puzzle through `CHIPLET-SCORER-REGISTER` (`local_testing/
+  test_scored_search.py`, 25/25). Remaining in 9f: two-engine live LM-1
+  search ↔ MegaPad `TILE-SVC` borrowed tile-work execution, Study's concept
+  map + link suggestions, and Daybook's day planner.
 
 Done when, through Desk's normal path:
 
@@ -1991,10 +2034,12 @@ or before a chip is made, a lawyer reviews the licensing.
   `chiplet.f` `OBJ-SHAPE`, exception-safe `_U-SAFE-RUN` auto window/handle/
   poll lowering, `TASK`/`AWAIT` with `UERR-TASK-RO` and one-engine
   `UTX-ESCAPE`, machine-description placement, and on-machine
-  `UROKO-EMIT-LISP` verified 16/16 against LM-1's compiler and C++ chiplet).
-  The release waits for the part of it that score-guided search needs (9f),
-  and live LM-1 task dispatch follows LM1's Lisp runtime image (Parts 8f
-  and 9a/9b). Study's concept map is written in it (decision 32).
+  `UROKO-EMIT-LISP` verified 16/16 against LM-1's compiler and C++ chiplet;
+  live LM-1 `TASK`/`AWAIT`/`TASK-CANCEL` dispatch over LM-1's booted 21.6 KiB
+  Lisp runtime landed on 2026-12-29 in LM1 `bd1a7b3`, MegaPad `1e8df640`, and
+  Akashic `208e45508`, together with Akashic's `chiplet-bridge.f` and core
+  `scored-search.f` + `sliding-puzzle.f`). Study's concept map and LM-1
+  sandbox engine (9c) follow next.
 - Part 6 needs Parts 4 and 5. Part 7 needs Parts 1d, 2 and 5 and the
   language's first version. Part 9 needs
   Part 5 and Parts 3d, 8c and 8d, and 9f also needs Parts 3a and 3f and the
