@@ -1662,8 +1662,8 @@ Console refuses to build a token file on read-only `Libraries`
 
 #### Part 7a. Control
 
-**Decided scope, in progress.** The Workshop journey above is the baseline.
-The work proceeds in this order.
+**First increment complete, 2026-12-29** (decision 46). The Workshop
+journey above is the baseline for these three requirements.
 
 1. **Separate the session from the applet.** Replace the Console applet
    with Control. Keep the prompt, transcript and navigation in the
@@ -1682,12 +1682,46 @@ The work proceeds in this order.
    receive an action meant for its predecessor. Keep permission changes
    and approvals in Desk.
 
-**Acceptance.** Exercise the applet with and without its optional
-services. Verify a live selection, an operation and its visible result,
-an unavailable or refused operation, and return to the same console
-session. Run the Workshop journey through Desk, including Pad's module,
-the on-machine build, execution on LM1, the read-only library check and
-the puzzle. Run the canonical Desktop regression as well.
+**Implementation.** Akashic `9a1b76829` supplies
+`org.akashic.control`. Control opens in Activity by default. Workshop
+sets `session = "forth-uroko"` under `[control]` in `fantasy-engine 524bf66`
+and opens in Console. The session provider in
+`akashic/tui/applets/control/forth.f` handles the language, module files
+and task reports. MegaPad `807f4d97` gives each issue of a task a serial
+that survives slot reuse and reset. Reading the task's state and actual
+dispatch engine leaves its result for the program to collect.
+
+Activity lists live component instances and the tasks the runtime still
+holds from this session. Inspection checks an instance's identity and
+generation before reading its state and declared capabilities. A pending
+task can be cancelled only while its issue serial still matches. Services
+offers the registry's live list and path lookup in the places Desk lends
+Control. It checks the grant again on submission. The person can refresh
+these views and return to the same transcript.
+
+**Acceptance.** The focused checks covered Control with and without its
+session and services, all four task outcomes, cancellation after slot
+reuse, a closed component and a withdrawn file grant. The closing run
+`20261229-171812.529-67b8` passed six units and reused the image tool
+pass from `20261229-171226.917-58b7`. The Uroko simulator suite passed
+in `20261229-171313.963-5ac4` after a correction to the new test's
+word lookup. The emulator, live LM1, lowering and managed data units
+passed in `20261229-170537.379-463f`. These runs used the working trees
+based on Akashic `9d6e8435`, MegaPad `b41edf88`, LM1 `440c1b3b` and
+`fantasy-engine d4289df1`.
+
+The physical journeys used Akashic `84252c594` (including `741765727`,
+which checks Control's task and status separately from the Console menu),
+MegaPad `807f4d97`, LM1 `440c1b3b` and `fantasy-engine 524bf66`. Workshop
+passed all 38 milestones through the command. Pad saved the module,
+Control built and loaded it, and Activity showed `CUBE` complete on LM1.
+Services found the 138-byte `/pad-task.ft` in the workspace. Returning to
+Console preserved `0 125` and its engine attribution. The read-only build
+refusal and puzzle result `-1 4` followed. A separate read of the user
+volume confirmed Pad's source and the token file's size and `MFTOKEN1`
+header. The canonical Desktop passed all 55 milestones. Both journeys
+used the shipping token form, passed the initial and final CELL checks
+and passed `e2fsck` after journal replay.
 
 Decision 39 still governs profiling. A full debugger, general machine
 administration and additional interpreters are outside this increment.
@@ -2236,8 +2270,9 @@ or before a chip is made, a lawyer reviews the licensing.
   journeys for Workshop, Study, and canonical Desktop (shipping +
   `--linked`), verified with 14/14 targeted closing units (`runs
   20261229-162110.193-da0e`, `20261229-162629.160-e79c`, and
-  `20261229-162857.359-ef15`). Part 7a builds on that Workshop baseline
-  before Part 10 (user documentation) and Part 11 (qualification and release).
+  `20261229-162857.359-ef15`). Part 7a moved that session into Control
+  and verified Activity, inspection and service interaction. Part 10
+  covers user documentation and Part 11 covers qualification and release.
 - Part 6 needs Parts 4 and 5. Part 7 needs Parts 1d, 2 and 5 and the
   language's first version. Part 9 needs
   Part 5 and Parts 3d, 8c and 8d, and 9f also needs Parts 3a and 3f and the
