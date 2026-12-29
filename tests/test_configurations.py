@@ -147,7 +147,8 @@ def test_studys_agent_may_do_nothing_that_leaves_the_machine():
     practice = parsed["practice"]
     refused = ("post", "refresh", "send", "publish", "outbox", "configure", "enable",
                "delete", "burrow")
-    ops = {row["operation"]: row for row in practice["operation"]}
+    ops = {row["operation"]: row for row in practice["operation"] if "presets" in row}
+    script_ops = {row["operation"]: row for row in practice["operation"] if "scripts" in row}
     for row in practice["operation"]:
         assert not any(word in row["operation"] for word in refused), row["operation"]
         assert set(row["effects"]) <= {"observe", "navigate", "mutate", "persist"}, row
@@ -162,6 +163,15 @@ def test_studys_agent_may_do_nothing_that_leaves_the_machine():
             "revision": "collection_domain_revision",
             "digest": "request_digest",
         }]
+    assert script_ops["library.collection.changes"]["scripts"] == ["concepts"]
+    assert script_ops["library.collection.changes"]["scope"] == [{"key": "collection", "bindings": ["corpus"]}]
+    assert script_ops["library.document.read"]["scripts"] == ["concepts"]
+    assert script_ops["library.document.read"]["scope"] == [{
+        "key": "collection",
+        "bindings": ["corpus"],
+        "revision": "collection_domain_revision",
+        "digest": "request_digest",
+    }]
     presets = {row["selector"]: row for row in practice["preset"]}
     assert presets["practice-read"]["tools"] == 16
     assert presets["practice-read"]["disclosure"] == 262144
@@ -231,3 +241,40 @@ def test_study_corpus_has_pdfs_and_complete_licence_manifest():
         if path == manifest:
             continue
         assert f"`{path.name}`" in manifest_text, path.name
+
+
+def test_workshop_ships_and_protects_installed_libraries():
+    """Workshop ships every Part 1d library (source + token form) and reference
+    docs read-only, opens Pad/Console/Explorer/Agent, binds the modules role on
+    workspace and libraries, and restricts Agent file creation to workspace."""
+
+    workshop_cfg = SHIPPED / "workshop" / "configuration.toml"
+    assert workshop_cfg in CONFIGURATIONS
+    parsed = tomllib.loads(workshop_cfg.read_text(encoding="utf-8"))
+    practice = parsed["practice"]
+    entries = [row["component"] for row in practice["entry"]]
+    assert entries == [
+        "org.akashic.pad",
+        "org.akashic.console",
+        "org.akashic.fexplorer",
+        "org.akashic.agent",
+    ]
+    bindings = {b["name"]: b for b in practice["binding"]}
+    assert set(bindings) == {"workspace", "libraries", "docs"}
+    assert bindings["workspace"]["access"] == "writable"
+    assert "modules" in bindings["workspace"]["roles"]
+    assert "documents" in bindings["workspace"]["roles"]
+    assert bindings["libraries"]["access"] == "read-only"
+    assert "modules" in bindings["libraries"]["roles"]
+    assert bindings["docs"]["access"] == "read-only"
+
+    ops = {row["operation"]: row for row in practice["operation"]}
+    assert ops["pad.document.create"]["scope"] == [
+        {"key": "resource", "bindings": ["workspace"]}
+    ]
+    assert "org.akashic.sandbox/test" in ops
+    assert parsed["volumes"]["system"]["keep-source"] is True
+    assert parsed["volumes"]["system"]["all-shipped-libraries"] is True
+    workspace = SHIPPED / "workshop" / "workspace"
+    for starter in ("README.md", "hello-uroko.f", "lm1-task-demo.f", "sliding-puzzle-demo.f"):
+        assert (workspace / starter).is_file(), starter

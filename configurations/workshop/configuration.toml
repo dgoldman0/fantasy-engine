@@ -1,0 +1,235 @@
+# SPDX-FileCopyrightText: 2026 Daniel Goldman
+# SPDX-License-Identifier: Apache-2.0
+# Workshop: the System Practice (Part 7).  Desk opens Pad, Console, File
+# Explorer, and the Agent in tiles.  The system volume carries every
+# Part 1d shipped library (as both .f source and .ft token form) plus the
+# Akashic reference documentation under /docs, bound read-only.  The user
+# volume holds the learner's writable /workshop folder (bound with both the
+# documents and modules roles), seeded with Forth, Uroko, and scored-search
+# starter examples.  Akashic's image tool reads this file
+# (python3 -m toolchain.image); docs/image/configuration.md in Akashic says
+# what each table means.
+
+[configuration]
+format = 1
+title = "Workshop"
+description = "The System Practice: read-only shipped libraries and reference docs, writable module workspace, Forth and Uroko console on MegaPad and LM-1, and an Agent that can test code in the sandbox and draft new workspace files for review."
+
+[practice]
+# The component the Practice names as its agent principal: Desk lends
+# its authority service to it alone.
+agent = "org.akashic.agent"
+
+# The lenses Desk opens in tiles when the Practice starts, in order.
+[[practice.entry]]
+component = "org.akashic.pad"
+
+[[practice.entry]]
+component = "org.akashic.console"
+
+[[practice.entry]]
+component = "org.akashic.fexplorer"
+
+[[practice.entry]]
+component = "org.akashic.agent"
+
+# Residents Desk runs before any lens.
+[[practice.resident]]
+component = "org.akashic.agent"
+roles = ["notice", "status", "prompt", "focus"]
+
+# The Agent's presets.
+[[practice.preset]]
+selector = "chat-only"
+id = "desk.chat-only"
+label = "Chat only"
+flags = ["chat-history"]
+effects = []
+disposition = "read-only"
+history-items = 12
+history-bytes = 16384
+time-ms = 600000
+memory = "any"
+tokens = "any"
+tools = 0
+disclosure = 24576
+
+[[practice.preset]]
+selector = "practice-read"
+id = "desk.practice-read"
+label = "Practice read only"
+flags = ["chat-history", "context-observe"]
+effects = ["observe"]
+disposition = "read-only"
+history-items = 12
+history-bytes = 16384
+time-ms = 600000
+memory = "any"
+tokens = "any"
+tools = 8
+disclosure = 65536
+
+[[practice.preset]]
+selector = "practice-assist"
+id = "desk.practice-assist"
+label = "Practice assist"
+flags = ["chat-history", "context-observe", "review-changes"]
+effects = ["observe", "navigate", "mutate", "persist"]
+disposition = "commit"
+history-items = 12
+history-bytes = 16384
+time-ms = 600000
+memory = "any"
+tokens = "any"
+tools = 16
+disclosure = 131072
+
+# Read-only observation of Pad, File Explorer, shipped libraries,
+# reference docs, and the learner's workspace, plus pure sandbox test runs.
+[[practice.operation]]
+component = "org.akashic.pad"
+operation = "pad.document.active"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.pad"
+operation = "pad.document.text"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.fexplorer"
+operation = "fexplorer.resource.selected"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.fexplorer"
+operation = "fexplorer.preview.text"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+[[practice.operation]]
+component = "org.akashic.fexplorer"
+operation = "fexplorer.file.text"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+
+[[practice.operation.scope]]
+key = "resource"
+bindings = ["workspace", "libraries", "docs"]
+
+[[practice.operation]]
+component = "org.akashic.sandbox"
+operation = "org.akashic.sandbox/test"
+effects = ["observe"]
+presets = ["practice-read", "practice-assist"]
+scope = "any"
+
+# Reviewed actions in Practice assist: opening any bound file in Pad, and
+# creating a new file strictly inside the writable workspace (never in the
+# read-only libraries or reference docs; decision 43).
+[[practice.operation]]
+component = "org.akashic.pad"
+operation = "pad.document.open"
+effects = ["navigate"]
+presets = ["practice-assist"]
+
+[[practice.operation.scope]]
+key = "resource"
+bindings = ["workspace", "libraries", "docs"]
+
+[[practice.operation]]
+component = "org.akashic.pad"
+operation = "pad.document.create"
+effects = ["mutate", "persist"]
+result = "locator"
+presets = ["practice-assist"]
+
+[[practice.operation.scope]]
+key = "resource"
+bindings = ["workspace"]
+
+# Default place access: Pad, File Explorer, and Console write the learner's
+# workspace unless a binding narrows access to read-only.
+[practice.places]
+writers = ["org.akashic.pad", "org.akashic.fexplorer", "org.akashic.console"]
+
+# The learner's writable module workspace: takes both the documents role
+# (where Pad starts untitled files) and the modules role (where Console
+# loads user modules and builds on-machine .ft token files).
+[[practice.binding]]
+name = "workspace"
+label = "Workspace"
+volume = "user"
+folder = "/workshop"
+access = "writable"
+roles = ["documents", "modules"]
+
+# Every Part 1d shipped Akashic library (source + .ft token form) on the
+# read-only system volume, bound with the modules role so Console loads
+# shipped libraries from it and Pad/Explorer inspect sources read-only.
+[[practice.binding]]
+name = "libraries"
+label = "Libraries"
+volume = "system"
+folder = "/"
+access = "read-only"
+roles = ["modules"]
+readers = ["org.akashic.pad", "org.akashic.fexplorer", "org.akashic.console"]
+
+# Akashic's library reference documentation on the read-only system volume.
+[[practice.binding]]
+name = "docs"
+label = "Reference"
+volume = "system"
+folder = "/docs"
+access = "read-only"
+roles = ["reference"]
+readers = ["org.akashic.pad", "org.akashic.fexplorer"]
+
+[agent]
+providers = ["anthropic", "openai"]
+
+[machine]
+# MegaPad external memory and two full cores beside LM-1 on Leviathan.
+memory-mib = 384
+cores = 2
+
+[volumes.user]
+# Writable user volume holding /workshop starter examples and the learner's
+# own Forth/Uroko modules and compiled .ft files.
+size-mib = 64
+
+[[volumes.user.folder]]
+path = "/workshop"
+from = "workspace"
+
+[volumes.system]
+# Keep every Part 1d shipped library's .f source beside its .ft token form
+# on the read-only system volume, plus Akashic's library reference docs.
+keep-source = true
+all-shipped-libraries = true
+
+[[volumes.system.folder]]
+path = "/docs"
+from = "akashic:docs"
+
+[viewer]
+cols = 160
+rows = 48
+font-size = 16
+
+[network]
+# Agent API providers are on the internet; local network access stays off.
+enabled = true
+
+[desk.rich-terminal]
+safe-mode = false
+full-refresh-quiet-ms = 1000
+full-refresh-interval-ms = 5000
