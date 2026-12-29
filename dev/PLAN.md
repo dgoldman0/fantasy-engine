@@ -458,6 +458,14 @@ All were taken on 2026-10-27, except decisions 35 and 36, taken on
     main memory, and a real inter-cluster NoC builds the general architecture
     once so additional downstream Leviathan consumers can attach without
     redesigning the fabric or memory isolation later.
+46. Control is the Desk applet for observing and directing work on the
+    running machine (decided 2026-12-29). Console becomes one view within
+    Control. Workshop keeps its Forth and Uroko session and the module
+    workflow of decision 44. The first increment also covers Activity,
+    basic inspection and service interaction (Part 7a). A person can use
+    those views without writing a program. Desk keeps its shell, lifecycle
+    and approval duties. Each service owns its state and actions, and the
+    active Practice governs access.
 
 ## 3. Open decisions
 
@@ -1651,6 +1659,38 @@ Console refuses to build a token file on read-only `Libraries`
 (`REQUIRE search/sliding-puzzle.f`) and solves the 8-puzzle (`-1 4`); and
 `e2fsck` passes the replayed user volume.
 
+#### Part 7a. Control
+
+**Decided scope, in progress.** The Workshop journey above is the baseline.
+The work proceeds in this order.
+
+1. **Separate the session from the applet.** Replace the Console applet
+   with Control. Keep the prompt, transcript and navigation in the
+   applet. The first session provider handles Forth and Uroko evaluation,
+   module lookup, token building and loading, and engine reporting. Use
+   the Practice's `modules` bindings for workspace and library access.
+2. **Show activity and inspect a selection.** Show what is active and
+   which engine handles a task when the runtime reports it. Let a person
+   select an item to see its identity, state and available details, then
+   return without losing the transcript. Distinguish pending work,
+   completion, cancellation and failure using the owner's reports.
+3. **Interact with services.** Show the services Control can reach,
+   what each offers and the result of an operation. Support a real action
+   through the owning service from the interface. Recheck access and
+   selection before acting. A closed or replaced instance must never
+   receive an action meant for its predecessor. Keep permission changes
+   and approvals in Desk.
+
+**Acceptance.** Exercise the applet with and without its optional
+services. Verify a live selection, an operation and its visible result,
+an unavailable or refused operation, and return to the same console
+session. Run the Workshop journey through Desk, including Pad's module,
+the on-machine build, execution on LM1, the read-only library check and
+the puzzle. Run the canonical Desktop regression as well.
+
+Decision 39 still governs profiling. A full debugger, general machine
+administration and additional interpreters are outside this increment.
+
 ### Part 8. The LM1 chiplet
 
 One of the three leading items (Decided). It runs alongside Parts 2 to 7.
@@ -2195,8 +2235,8 @@ or before a chip is made, a lawyer reviews the licensing.
   journeys for Workshop, Study, and canonical Desktop (shipping +
   `--linked`), verified with 14/14 targeted closing units (`runs
   20261229-162110.193-da0e`, `20261229-162629.160-e79c`, and
-  `20261229-162857.359-ef15`). Part 10 (user documentation) and Part 11
-  (qualification and release) follow next.
+  `20261229-162857.359-ef15`). Part 7a builds on that Workshop baseline
+  before Part 10 (user documentation) and Part 11 (qualification and release).
 - Part 6 needs Parts 4 and 5. Part 7 needs Parts 1d, 2 and 5 and the
   language's first version. Part 9 needs
   Part 5 and Parts 3d, 8c and 8d, and 9f also needs Parts 3a and 3f and the
