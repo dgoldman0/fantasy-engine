@@ -555,7 +555,7 @@ updated for the work done since.
   in `tests/simulator/test_on_machine_token_builder.py`), and
   `UROKO-TASK-STATS` engine telemetry in `uroko.f`.
 
-### Akashic (`akashic/`, 836 library files across 36 groups)
+### Akashic (`akashic/`, 839 library files across 36 groups)
 
 - The applets are Desk, Pad, File Explorer, Daybook (including its
   score-guided day planner), Grid, Agent, Streams, Library, Concept Map
@@ -1622,7 +1622,8 @@ Done on 2026-12-29 (MegaPad `c0325904`, `b41edf88`; Akashic `d6e038254`,
 `147763231..9d6e8435e`; `fantasy-engine 81d8cc5..75f5dbd`).
 
 The original Workshop build is the baseline for Part 7a. Its Console
-applet became the Console view in Control.
+applet became a view in Control, then the command line of the unified
+session in Part 7b.
 
 - every library Part 1d marks as shipping (`toolchain/image/shipped.py`,
   693 `.f` sources with 663 recorded `.ft` token forms beside them) plus
@@ -1735,6 +1736,8 @@ administration and additional interpreters are outside this increment.
 
 #### Part 7b. One Control session
 
+**Complete, 2026-12-29** (decision 47).
+
 The interaction starts with a question about the running system or
 with a resource another component supplies. Results stay in the same
 history as the commands and the language output. Selecting an earlier
@@ -1743,12 +1746,45 @@ Watching work leaves the prompt available and the result with its owner.
 Desk routes calls, applies policy and focuses the destination of a
 navigation request. Receiving a file never runs it.
 
-In Workshop, save a module in Pad, pass the saved file to Control,
-build and load it there, run a task and inspect its engine and outcome.
-Verify the reverse direction with a live call from Control. Check stale
-targets, withdrawn access, cancellation, deferred completion and a
-session without languages, then run the physical Workshop and Desktop
-journeys.
+**Implementation.** Akashic `ce57371f6` and `7975b96c9` give each
+result a number within the session. Opening a component lists its
+operations. Inspection shows the arguments and effects. A call can
+take the number of a file returned by an earlier call. Replies retain
+files, lists and maps as values. Watches follow components and the
+session's pending tasks. The registry and granted places offer component
+listing and path lookup. The optional Workshop provider runs Forth and
+Uroko in the same dictionary.
+
+Pad sends a saved file through Desk's `resource.inspect` intent.
+Control offers `control.resource.inspect` to receive it and
+`control.resource.selected` to report its selection. Building and
+loading are local actions on a source in a place bound for modules.
+The Workshop guide in `fantasy-engine dc050032` follows the file from
+Pad through a task and a request to File Explorer.
+
+**Physical acceptance.** Workshop passed 41 milestones through the
+command with Akashic `7975b96c9` and `fantasy-engine dc050032`. Control
+listed all four applets. Pad sent the saved source once. Control built
+and loaded it by selection, then showed the result `0 125` alongside
+the completed `CUBE` task on LM-1. Control requested Pad's active file,
+revealed it in File Explorer and used its result number to request the
+text. Both lines appeared. Control also refused a build in the read-only
+library and ran the puzzle example to `-1 4`. A separate read from the
+user volume matched all 57 source bytes and confirmed the 138-byte
+token file began with `MFTOKEN1`.
+
+Akashic `aa716d94b` adds the Workshop configuration to the command
+driver's test. With that checkout the single-applet Pad journey passed
+24 milestones and the canonical Desktop passed 55. All three
+journeys ran on the native simulator in the shipping token form, checked
+the initial and final CELL frames and passed `e2fsck` after journal
+replay. All three used MegaPad `807f4d97`. Workshop also used LM1
+`440c1b3b`.
+
+Closing run `20261229-180149.383-e281` passed four units and reused
+13 passes with matching inputs. Akashic's acceptance record in
+`local_testing/evidence/control-workshop-20261229.md` identifies each
+source run and the checks for grants, request completion and task identity.
 
 ### Part 8. The LM1 chiplet
 
@@ -2295,8 +2331,10 @@ or before a chip is made, a lawyer reviews the licensing.
   `--linked`), verified with 14/14 targeted closing units (`runs
   20261229-162110.193-da0e`, `20261229-162629.160-e79c`, and
   `20261229-162857.359-ef15`). Part 7a moved that session into Control
-  and verified Activity, inspection and service interaction. Part 10
-  covers user documentation and Part 11 covers qualification and release.
+  and verified Activity, inspection and service interaction. Part 7b
+  unified them in one session and verified calls in both directions
+  through Desk. Part 10 covers user documentation and Part 11 covers
+  qualification and release.
 - Part 6 needs Parts 4 and 5. Part 7 needs Parts 1d, 2 and 5 and the
   language's first version. Part 9 needs
   Part 5 and Parts 3d, 8c and 8d, and 9f also needs Parts 3a and 3f and the
