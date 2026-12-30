@@ -52,12 +52,14 @@ made.
 - **Documentation about use and function only** (Decided).
 - **Open licences** (Decided). All code, RTL included, is licensed under
   Apache-2.0, and documentation under CC BY 4.0.
-- **It runs on a Linux PC** (platform Decided, the rest Proposed). People run
+- **It runs on a Linux PC** (Decided, decisions 23 and 48). People run
   the native simulator on 64-bit Intel or AMD Linux, or under WSL2 on
-  Windows, and watch it through the rich-terminal viewer. The emulator stays
-  available as a second backend.
-- **Hardware designs ship with it** (Proposed). MegaPad's and LM1's RTL are
-  part of the release, at the same recorded commits as the software.
+  Windows, and watch it through the rich-terminal viewer. The `fantasy-engine`
+  command drives the native simulator only for `0.1.0`; MegaPad's emulator
+  stays available in MegaPad as the verification reference.
+- **Hardware designs ship with it** (Decided, decision 49). MegaPad's and
+  LM1's RTL are part of the release, at the same recorded commits as the
+  software.
 
 ## 2. Decisions taken
 
@@ -473,6 +475,18 @@ All were taken on 2026-10-27, except decisions 35 and 36, taken on
     operations. A configuration can add languages to the session. Control
     offers operations to its peers and calls theirs through Desk, which
     retains its responsibilities under decision 46.
+48. The `fantasy-engine` command runs the native simulator only for `0.1.0`
+    (2026-12-30, ratifying Part 4 choice C16). Users run configurations on
+    64-bit Intel or AMD Linux (or WSL2 on Windows) through the native
+    simulator and the rich-terminal viewer. MegaPad's emulator remains in
+    the MegaPad repository as the reference backend for BIOS, ext4, and
+    multicore verification; adding `--backend emulator` to `fantasy-engine`
+    waits until the Desktop runs cleanly on the emulator.
+49. MegaPad's and LM1's hardware designs (RTL) ship with `0.1.0` at the
+    same recorded commits as the software (2026-12-30). Both repositories'
+    RTL trees carry Apache-2.0 REUSE headers and pass their Verilator
+    verification benches, upholding the project commitment that the machine
+    can be inspected from Desk down to the circuits.
 
 ## 3. Open decisions
 

@@ -439,11 +439,10 @@ roles = ["destination"]
 providers = ["anthropic", "openai"]
 
 [machine]
-# MegaPad's external memory, and its full cores.  One core runs all that
-# Everyday holds today; the day planner, when it comes, scores on a
-# second.
+# MegaPad's external memory, and its full cores (two cores for Desk and
+# Daybook's score-guided day planner / worker offload).
 memory-mib = 384
-cores = 1
+cores = 2
 
 [volumes.user]
 # The user's own volume.

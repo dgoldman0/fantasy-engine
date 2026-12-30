@@ -32,8 +32,6 @@ The topic files so far:
   settle.
 - [use-cases.md](ideas/use-cases.md): what people might do with Fantasy
   Engine beyond the plan's Practices.
-- [release-scope.md](ideas/release-scope.md): what the first release should
-  include or leave out.
 - [future-releases.md](ideas/future-releases.md): what comes after the first
   release.
 - [applet-concepts.md](ideas/applet-concepts.md): Observatory, Worlds and
