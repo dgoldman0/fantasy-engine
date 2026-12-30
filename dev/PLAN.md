@@ -1833,6 +1833,16 @@ draft, its history and the selected result. The Workshop journey passed
 `local_testing/evidence/control-menus-20261230.md` gives the tested
 revisions, screen comparisons and remaining scrollbar difference.
 
+With Akashic `54aea3c87` and MegaPad `7b50b0138`, Desk publishes
+Control's toolbar actions as independent rich buttons. Workshop activated Run,
+Build and Show operations through their displayed targets. All three
+menus left the exposed scrollbars and divider unchanged. The reference
+viewer also gives selected cards brighter links and shows the focused
+command field beside Run. The final Workshop and Desktop journeys
+passed 58 and 55 milestones respectively. Akashic's
+`local_testing/evidence/control-buttons-20261230.md` records the checks
+and the inspected frames.
+
 ### Part 8. The LM1 chiplet
 
 One of the three leading items (Decided). It runs alongside Parts 2 to 7.
