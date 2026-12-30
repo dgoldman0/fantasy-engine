@@ -11,7 +11,7 @@ Desk tiles visible applets dynamically across the usable screen above a one-row 
 - **Dynamic tiling:** With `N` visible tiles, Desk computes a balanced grid (`cols = ceil(sqrt(N))` in vertical-preference mode, `rows = ceil(sqrt(N))` in horizontal-preference mode) separated by 1-cell dividers.
 - **Full-frame mode:** Expands the focused applet to the full workspace while peers continue ticking in the background. Switching focus transfers full-frame expansion to the newly focused applet.
 - **Launcher and taskbar:** The taskbar lists live slots at the left and the Practice's offered applets (plus pinned catalog entries) in the hotbar: `<Label>` available, `[Label]` running, `(Label)` disabled, and `!Label!` quarantined or failed. Closing an applet frees its live slot while keeping its cached descriptor ready for relaunch.
-- **Unified CELL and rich rendering:** Every applet renders through the ordinary UIDL-TUI draw lifecycle. The same code serves the mandatory CELL fallback and the rich semantic projection without applet-specific renderer branches.
+- **Unified CELL and rich rendering:** Every applet renders through the ordinary UIDL-TUI draw lifecycle. The same code drives both the mandatory CELL fallback and the rich semantic projection.
 
 ### Keyboard shortcuts
 
@@ -36,7 +36,7 @@ All Desk shell shortcuts use the `Alt` modifier (plus `Ctrl+Space` for the quick
 
 ### Viewer appearances
 
-Because styling and layout negotiation belong to the host viewer rather than the guest applets, the shared-session viewer supports four appearances selectable with `session_viewer.py --appearance NAME`:
+Styling and layout negotiation belong to the host viewer, which supports four appearances selectable with `session_viewer.py --appearance NAME`:
 
 | Appearance | List rows | Visual style |
 |---|---|---|
@@ -63,7 +63,7 @@ Focus, selection, and discovery confer no mutation rights. A consequential cross
 - **Review before commit:** Mutating Agent actions and external publications (posting to Bluesky, building and publishing a web post) open a review surface showing the exact payload, target, and destination; nothing commits until explicitly approved.
 - **Practice scripts:** Automated scripts (`[[practice.script]]`) declare a code ID, version, budgets, and permitted operations. New or modified scripts require explicit user approval in `Alt+T` before execution.
 - **Untrusted code isolation:** Native applets and scripts run as trusted Forth/Uroko code on MegaPad-64; untrusted guest modules run inside the LM-1 sandbox under hardware-enforced capabilities and memory bounds.
-- **Recovery mode:** If a user volume's Practice head is missing or damaged, Desk boots into read-only recovery without the Agent rather than guessing or silently bypassing policy.
+- **Recovery mode:** If a user volume's Practice head is missing or damaged, Desk boots into read-only recovery with the Agent disabled.
 
 ## Shipped configurations
 

@@ -105,7 +105,7 @@ all-shipped-libraries = false
 
 ### `[viewer]`
 
-Default geometry for `session_viewer.py` (stored in the session manifest; changing these does not require rebuilding volume contents beyond manifest regeneration):
+Default geometry for `session_viewer.py`, stored in the session manifest (updates regenerate only the manifest):
 
 ```toml
 [viewer]
@@ -147,7 +147,7 @@ Overrides values in Desk's read-only settings file (`system.toml` on `machine-se
 | `[desk.clock] time-zone` | string | `""` | POSIX TZ rule string (e.g. `EST5EDT,M3.2.0,M11.1.0`); empty seeds from host local time zone on every `run` |
 | `[user-volume] safe-mode` | bool | `false` | Forces immediate sync and diagnostic invariants on every `ext4` mutation |
 
-`[desk.network]` and `[desk.web]` are managed exclusively through `[network]` and `[[network.forward]]` and cannot be set directly in `[desk.*]`.
+`[desk.network]` and `[desk.web]` are configured exclusively through `[network]` and `[[network.forward]]`.
 
 ## Session manifest
 
@@ -178,7 +178,7 @@ fantasy-engine prepare  [--components FILE] [--cache-dir DIR]
 - **`--no-viewer`** (`run`): Starts the simulator server and prints the Unix socket path without opening the GUI window; runs until interrupted (`Ctrl+C`).
 - **`--debug-access`** (`run`): Enables memory inspection and execution control over the session socket (development only; disables crash-dump protection).
 - **`--journey`** (`build`, `run`): Builds with the Agent's `scripted` provider and recorded network fixtures for deterministic offline testing. A subsequent normal `run` automatically rebuilds for real use.
-- **`--workspace DIR`**: Development mode. Uses live `megapad`, `akashic`, and `lm1` checkouts under `DIR` (native parts must already be built) instead of cached lockfile commits.
+- **`--workspace DIR`**: Development mode. Uses live `megapad`, `akashic`, and `lm1` checkouts under `DIR` (with native parts prebuilt) in place of cached lockfile commits.
 - **`--components FILE`**: Path to an alternate `components.toml` lockfile.
 - **`--cache-dir DIR`**: Override component cache directory (default `~/.cache/fantasy-engine`).
 - **`--data-dir DIR`**: Override configuration data directory (default `$XDG_DATA_HOME/fantasy-engine` or `~/.local/share/fantasy-engine`).

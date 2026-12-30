@@ -28,7 +28,7 @@ Forth buffers and structured storage use explicit caller-owned arenas (`A-XMEM A
 
 ## Uroko
 
-Uroko (`megapad/uroko.f`) layers static stack-effect verification, cell kinds, quotations, record declarations, managed-data safety checks, and Leviathan task dispatch directly onto the BIOS Forth compiler — no second code generator or separate runtime dictionary is introduced.
+Uroko (`megapad/uroko.f`) layers static stack-effect verification, cell kinds, quotations, record declarations, managed-data safety checks, and Leviathan task dispatch directly onto the BIOS Forth compiler and shared dictionary.
 
 ### Checked definitions and kinds
 
@@ -55,7 +55,7 @@ MegaPad code interacts with LM-1's garbage-collected shared heap (`megapad/docs/
 
 1. **Reads:** Direct loads from validated references inside an active window, with tag/kind checks before use.
 2. **Writes:** Mutations go exclusively through barriered store words that validate the target and log stored references; raw `!`, `C!`, or `MOVE` on managed references are rejected by Uroko (`UERR-WRITE-REF`, `UERR-STORE-REF`).
-3. **Windows:** Managed references exist on Forth stacks only inside a bounded window (`OPEN` / `CLOSE` per core). While any core holds an open window, LM-1's collector neither relocates nor frees shared objects. Blocking waits inside a window and reference escapes past window close are rejected (`UERR-WAIT-IN-WIN`, `UERR-REF-DEAD`).
+3. **Windows:** Managed references exist on Forth stacks only inside a bounded window (`OPEN` / `CLOSE` per core). While any core holds an open window, LM-1's collector keeps all shared object addresses fixed. Blocking waits inside a window and reference escapes past window close are rejected (`UERR-WAIT-IN-WIN`, `UERR-REF-DEAD`).
 4. **Handles:** Objects kept across windows live in owner-scoped handle slots (`kind: handle`) that the collector updates as roots and releases automatically when the owning applet or task closes.
 
 ### Dual-chip tasks (`TASK` / `AWAIT`)

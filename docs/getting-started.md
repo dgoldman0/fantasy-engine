@@ -159,7 +159,7 @@ At launch, `run` binds a free port on `127.0.0.1` (remembered in `forward.json` 
 
 - **WSL2 viewer fails to open:** Check that WSLg is active (`echo "$DISPLAY"` and `echo "$WAYLAND_DISPLAY"`), and update WSL (`wsl --update`) if graphical windows fail to appear.
 - **`e2fsprogs` version check fails:** Older distributions (such as Ubuntu 22.04) ship `e2fsprogs` 1.46.x. `fantasy-engine` requires `e2fsprogs >= 1.47.0` for consistent `mkfs.ext4` directory population and `orphan_file` handling. Install a `1.47+` build or point `AKASHIC_E2FSPROGS_TOOL_DIR` at a directory containing `1.47+` binaries.
-- **`x86-64-v2` CPU flag missing:** Native extensions compile with `-march=x86-64-v2` (`CMPXCHG16B`, `LAHF/SAHF`, `POPCNT`, `SSE3`–`SSE4.2`). In a VM, set the guest CPU model to `host` or `x86-64-v2` rather than a legacy `qemu64` baseline.
+- **`x86-64-v2` CPU flag missing:** Native extensions compile with `-march=x86-64-v2` (`CMPXCHG16B`, `LAHF/SAHF`, `POPCNT`, `SSE3`–`SSE4.2`). In a VM, set the guest CPU model to `host` or `x86-64-v2`.
 - **Missing glyphs in CJK or emoji text:** Install `fontconfig`, `fonts-noto-core`, `fonts-noto-cjk`, and `fonts-noto-color-emoji` and re-run `fantasy-engine doctor`.
 - **Network timeout behind a corporate proxy or strict firewall:** The `slirp` NIC uses host TCP/UDP sockets directly and respects host routing; check outbound connectivity from the host shell and check that `[network] enabled = true` is set in `configuration.toml`.
 - **Configuration locked (`is in use`):** Only one `build` or `run` command may hold a configuration's `machine.lock` at a time. Close any running viewer or `--no-viewer` server for that configuration before rebuilding.
