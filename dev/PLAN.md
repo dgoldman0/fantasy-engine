@@ -1794,9 +1794,10 @@ source run and the checks for grants, request completion and task identity.
 Control shows an editable command line from the first frame. The
 system browser lists running components and granted places alongside
 recent work. A person can start with a command, open a component to
-find an operation or ask Pad for its saved file. The selected result
-determines the actions under the history. Selecting a task and asking
-for details expands that task in place.
+find an operation or ask Pad for its saved file. While the browser has
+focus, the action row describes the selected item and offers its next
+action. Returning to the command line or history restores the actions
+for the selected terminal result. Inspecting a task expands it in place.
 
 Akashic `48776f54c` introduced the UIDL layout, sectioned browser,
 result cards and growing input field. Akashic `e91bec8f2` separates
@@ -1821,6 +1822,16 @@ Targeted run `20261229-185034.983-668f` passed four units and reused
 nine passes with matching inputs. Akashic's acceptance record in
 `local_testing/evidence/control-terminal-20261229.md` identifies the
 source runs, the inspected frames and the limits of the checks.
+
+On 2026-12-30, Akashic `a99f88504` and MegaPad `c8d1b809a` kept the
+Workshop desktop in rich mode while each Control menu was open. Control
+uses ordinary pane headings and keeps engine status in the footer. The
+viewer reserves space between menu text and shortcuts. At the shipped
+160 columns by 48 rows, selecting Pad and Workspace preserved a command
+draft, its history and the selected result. The Workshop journey passed
+58 milestones and the standard Desktop passed 55. Akashic's record in
+`local_testing/evidence/control-menus-20261230.md` gives the tested
+revisions, screen comparisons and remaining scrollbar difference.
 
 ### Part 8. The LM1 chiplet
 
