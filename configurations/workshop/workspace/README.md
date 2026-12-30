@@ -49,10 +49,14 @@ You can also open **Get file from Pad** in Control's System browser.
 
 ## Work with earlier results
 
+Click **Pad** under **Running**. The row above the command line shows
+how many operations Pad offers. Choose **Show operations** to list them.
+Selecting **Workspace** instead shows your access and offers **Check path**.
+You can browse while writing a command. Press `Ctrl+E` to resume your draft.
+
 Press `Ctrl+G` to browse the system or `F6` to browse results. Use the
 arrow keys to select an item, then press Enter. You can also double-click
-an item. Opening a running component lists
-its operations. On an operation, `Ctrl+R` shows what it does and `Enter`
+an item. On an operation, `Ctrl+R` shows what it does and `Enter`
 calls it or asks for its arguments. Desk checks the request. If you
 prefer to type, `:call pad.document.active` asks Pad for its active file.
 On the returned file, `Ctrl+F` reveals it in File Explorer and `Ctrl+D`
