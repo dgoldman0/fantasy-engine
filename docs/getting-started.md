@@ -2,219 +2,143 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Getting started
 
-Fantasy Engine runs each configuration as a machine of its own on your
-computer. A configuration is one file that says what the machine runs: the
-applications Desk opens, the machine's memory, the size of its disks, and its
-network. The `fantasy-engine` command builds a configuration's volumes, the
-disks the machine keeps its system and your files on, starts the machine and
-opens the viewer, the window you use it through. This guide installs the
-command, runs the Desktop, makes a configuration of your own, and explains
-how to keep a machine's files safe.
+`fantasy-engine` builds and runs each configuration as a self-contained virtual machine on Leviathan (MegaPad-64 paired with the LM-1 chiplet). A configuration is a single TOML file specifying the Practice, applets, memory, cores, storage volumes, viewer geometry, network switches, and Desk settings.
+
+## Host requirements
+
+Fantasy Engine runs on Linux (`x86-64-v2` or newer) and on Windows under WSL2 with WSLg for the viewer window. Building from source requires:
+
+- **Python 3.13** (`uv` manages an isolated 3.13 runtime without root access)
+- **Build toolchain:** `git`, `make`, a C++17 compiler, `pkg-config`, `libslirp` headers, and `GLib 2.0` headers
+- **`e2fsprogs >= 1.47.0`** (`mkfs.ext4`, `e2fsck`, `debugfs`, `dumpe2fs`, `tune2fs`)
+- **Optional fallback fonts:** `fontconfig` and Noto font families for scripts outside the bundled monospace font
 
 ## Installing
 
-Fantasy Engine installs from source for now, on Linux on a 64-bit Intel or
-AMD PC, or on Windows under WSL2, whose WSLg shows the viewer's window. The
-[README](../README.md#installing) gives the four steps:
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
+2. Install system packages (Ubuntu 24.04 / Debian 12):
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/),
-   which needs no administrator rights and brings Python 3.13.
-2. Install git, make, a C++17 compiler, pkg-config with libslirp's and GLib's
-   development files, and e2fsprogs 1.47.0 or later. On Ubuntu 24.04 and
-   Debian 12 that is `sudo apt install git build-essential pkg-config
-   libslirp-dev libglib2.0-dev`.
-3. Clone this repository and run `uv tool install --python 3.13 --editable .`
-   in it.
-4. Run `fantasy-engine doctor`.
+   ```bash
+   sudo apt install git build-essential pkg-config libslirp-dev libglib2.0-dev e2fsprogs
+   ```
 
-`doctor` checks each thing the command needs and prints one line for each:
-`ok` with what it found, `missing` with what to do about it, or `advice` for
-something the machine runs without but works better with, such as the fonts
-the viewer falls back to for scripts its own font lacks. It ends with an
-error status while anything is missing, so run it again after you install
-what it names.
+   For broader Unicode coverage in the viewer, add:
 
-## Running a machine
+   ```bash
+   sudo apt install fontconfig fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+   ```
 
-```
+3. Clone the repository and install the CLI tool in editable mode:
+
+   ```bash
+   git clone https://github.com/dgoldman0/fantasy-engine.git
+   cd fantasy-engine
+   uv tool install --python 3.13 --editable .
+   ```
+
+4. Check host prerequisites:
+
+   ```bash
+   fantasy-engine doctor
+   ```
+
+`doctor` reports one line per check: `ok`, `missing` (with the package or fix), or `advice` (optional improvements such as fallback fonts). It exits nonzero while any required dependency is missing.
+
+## Running a configuration
+
+List the available configurations and whether each has been built:
+
+```bash
 fantasy-engine list
-fantasy-engine run desktop
 ```
 
-`list` shows each configuration, whether it ships with Fantasy Engine or is
-your own, and whether it has been built:
+The `0.1.0` release ships five configurations:
 
-```
-desktop  (shipped, not built)
-everyday  (shipped, not built)
+```text
+desktop     (shipped, not built)
+everyday    (shipped, not built)
 publishing  (shipped, not built)
+study       (shipped, not built)
+workshop    (shipped, not built)
 ```
 
-Everyday is the configuration for daily computing. Desk opens Pad, File
-Explorer, Daybook, Streams and the Agent, and offers Grid and Library. Its
-Practice binds your documents, a calendar made from the sample day, two
-news feeds, a Library collection of drafts and your Bluesky account as the
-place posts go. The Agent may read your documents and PDFs by name, the
-agenda, the feeds and its drafts, and with the Practice assist preset it
-may set a reminder or write a draft, each after you approve it. Nothing it
-may do leaves the machine. The feeds are a public broadcaster's world news
-and a science agency's news; Streams fetches them only when you refresh
-them. New post in Streams starts a draft in Pad, which counts its
-characters against Bluesky's limit; once you have signed in to Bluesky in
-Streams, Post in Pad shows you the exact text and the account, and the post
-goes out only when you send it.
+Start one with `run`:
 
-Publishing is the configuration for writing for the web. Desk opens Pad,
-Streams, File Explorer, Library (on the Drafts collection) and the Agent.
-Its Practice binds your documents, editable HTML templates, a static
-website served by the machine over a forwarded local port, a Library
-collection of drafts seeded with sample notes, and both Website and Bluesky
-destinations. The Agent may read your documents, templates, site files and
-drafts, and with the Practice assist preset it may write a draft or open a
-document after you approve it; nothing it may do publishes or leaves the
-machine. New Website Post in Streams starts a Markdown draft in Pad whose
-post step writes the HTML page, index and Atom and JSON feeds into the site
-folder and serves them live on the forwarded port; New post starts a Bluesky
-draft as in Everyday.
-
-`run desktop` builds the Desktop and starts it. The first time, the command
-fetches the machine's three parts at the commits this repository records and
-builds their native code, which takes about a minute; later runs reuse them.
-Building the Desktop's volumes takes about ten seconds more, and the machine
-then starts and the viewer opens. Closing the viewer stops the machine.
-
-A machine keeps its documents between runs. Its user volume holds your
-documents, your Practice and its records, and the command builds that volume
-once and never replaces it. The other volumes hold the system, and `run`
-builds them again when what they were built from changes: the commits this
-repository records, the configuration file, or the files its volumes start
-with.
-`fantasy-engine build desktop` builds without starting the machine.
-
-Each configuration keeps its machine in one folder,
-`~/.local/share/fantasy-engine/configurations/NAME/`, and the command keeps
-the machine's parts in `~/.cache/fantasy-engine/`. `--data-dir` and
-`--cache-dir` move those trees.
-
-## Making your own configuration
-
-```
-fantasy-engine new mine desktop
+```bash
+fantasy-engine run everyday
 ```
 
-`new` copies the Desktop's configuration under the name `mine` and prints
-where the copy is. Edit the copy, then run it with `fantasy-engine run mine`.
-The new configuration gets a user volume of its own the first time it is
-built, so your machines' documents stay apart.
+The first run clones `megapad`, `akashic`, and `lm1` at the commits pinned in `components.toml` into `~/.cache/fantasy-engine/` and compiles their native extensions (`_megaforth_native`, `_mp64_slirp`, and `lm1_chiplet.so`). That assembly takes roughly a minute and is reused across configurations and subsequent runs.
 
-The file is in TOML, the format Desk's own settings use. Its tables say:
+`run` then builds the configuration's disk volumes (about ten seconds), boots the simulator server with the LM-1 chiplet attached, and opens the viewer window. Closing the viewer stops the machine and flushes its volumes to disk.
 
-- `[configuration]`: the format, which is `format = 1`, the `title`, and a
-  `description`.
-- `[[practice.entry]]`: an application Desk opens in a tile when the
-  machine starts, one table per application, in order, each named by its
-  `component`: `org.akashic.pad`, `org.akashic.fexplorer` (File Explorer),
-  `org.akashic.daybook`, `org.akashic.grid`, `org.akashic.agent`,
-  `org.akashic.streams` and others. Desk offers each on its launcher too.
-  `[[practice.offer]]` tables name applications Desk offers on its launcher
-  without opening them. The other `practice` tables, the rules for what may
-  act, are described in Akashic's `docs/runtime/practice-enroll.md`.
-- `[agent] providers`: the providers the Agent offers, in order, which a
-  configuration that opens or offers the Agent needs: `anthropic`, `openai`,
-  or `scripted`, which answers without a network.
-- `[machine]`: the machine's memory, `memory-mib`, and its full cores,
-  `cores`, one to four.
-- `[volumes.user]`: the user volume's size, `size-mib`. Each
-  `[[volumes.user.folder]]` table names a folder of the volume, `path`, and a
-  folder of your computer, `from`, whose files it starts with, as the
-  Desktop's documents start with Akashic's samples. The files are copied
-  when the volume is made, and never again. A plain path is relative to the
-  configuration file.
-- `[viewer]`: the terminal's size, `cols` and `rows`, and the viewer's
-  `font-size`.
-- `[network]`: `enabled` lets the machine reach the internet, and
-  `local-access` also lets it reach your computer and your local network.
-  A `[[network.forward]]` table with a `guest-port` lets programs on your
-  computer reach the machine's web listener, which takes that port of the
-  machine; see below.
-- `[desk.rich-terminal]` and the other `desk` tables: values for Desk's
-  system settings. The web listener's settings come from
-  `[[network.forward]]` alone.
+To pre-assemble components without building a machine, run `fantasy-engine prepare`. To build volumes without booting, run `fantasy-engine build NAME`.
 
-The command refuses a table or setting it does not know and names it, so a
-misspelt setting never passes unnoticed. Akashic's
-[configuration reference](https://github.com/dgoldman0/akashic/blob/main/docs/image/configuration.md)
-describes every setting and its default.
+## Volume layout and persistence
 
-## Keep your machine's files safe
+Each configuration stores its state in one private directory:
 
-Each configuration keeps its machine in one folder:
-`~/.local/share/fantasy-engine/configurations/NAME/`. The folder holds the
-machine's volumes. The user volume among them holds your documents, your
-Practice and the records your applets keep. The machine has no accounts of
-its own and encrypts none of those files, so whoever can read the folder can
-read them all, and whoever can write to it can change what the machine runs,
-down to the prompt that asks for your passphrase. Treat the folder as you
-would a file of passwords.
+```text
+~/.local/share/fantasy-engine/configurations/<name>/
+├── machine.img           # Boot volume (MP64FS, rebuilt on change)
+├── machine-settings.img  # Desk settings volume (MP64FS, rebuilt on change)
+├── machine-system.img    # Read-only ext4 system volume (token modules, rebuilt on change)
+├── machine-user.img      # Read-write JBD2 ext4 user volume (created once, preserved)
+├── machine-session.json  # Session manifest consumed by server and viewer
+├── built-from.json       # Recorded component commits and mode
+├── forward.json          # Persisted localhost port (when [[network.forward]] is set)
+└── machine.lock          # Advisory run/build lock
+```
 
-Sign-ins are the exception. The Agent holds its provider's key or sign-in in
-memory only, so you give it again each time the machine starts. An applet
-that saves a sign-in to an account seals the account's tokens under the
-machine's keyring, which only your passphrase opens. Desk asks you to choose
-the passphrase the first time an applet has a sign-in to save, and you type
-it twice; it must be at least 8 characters long. After each start, Desk asks
-for the passphrase the first time an applet needs a saved sign-in, and Esc
-puts the question off until an applet asks again. The keyring then stays
-unlocked until you lock it or the machine stops. Unlocking takes several
-seconds, and a notice shows how far it has come. Alt+K opens the keyring's
-screen, where you can set the passphrase up before anything asks, unlock or
-lock the keyring, or change the passphrase. A changed passphrase keeps every
-saved sign-in.
+`machine-user.img` holds your documents, Practice records, applet stores, and keyring. It is created on the first build and preserved across rebuilds. Rebuilds triggered by updated component commits, configuration changes, or seed-folder updates replace only the boot, settings, and system volumes and update the Practice enrollment in place without touching user data.
 
-Those seconds of work slow down anyone who copies the folder and tries
-passphrases against the keyring, but their computer can try them far faster
-than the machine can, so the passphrase's length is what keeps them out.
-Choose four or more words picked at random, never a phrase someone could
-guess. Nothing else opens the keyring: it keeps no second copy of its key and
-asks no recovery question. If you lose the passphrase, every sign-in sealed
-under it is lost. Choose Start over on the keyring's screen to set up a new
-passphrase, then sign in to those accounts again; your documents and records
-stay as they are.
+Use `--data-dir DIR` and `--cache-dir DIR` to relocate the configuration and component trees.
 
-fantasy-engine makes the folder and its files readable by your account alone,
-and `run` refuses to start a machine whose files another account could read or
-write. Keep them that way. Back the folder up as you would back up passwords,
-and keep any copy somewhere as private as the folder itself. A copy holds the
-keyring as it was when you made the copy, so it opens with the passphrase you
-had then. A shared or synced folder gives the machine to everyone who can read
-that folder.
+### Host-side inspection and backup
 
-While a machine runs, its server listens in your private runtime folder, and
-the viewer talks only to a server that runs as you. Everything else a run
-writes, its temporary files included, stays inside the configuration's
-folder.
+Because `machine-user.img` is standard `ext4`, standard Linux tools inspect and check it offline while the machine is stopped:
 
-`fantasy-engine run --debug-access` lets any program that runs as you read
-the machine's memory, keys included, and pause, step or reset it. Use it only
-while you develop. Without it, the server also keeps its memory out of crash
-dumps and closed to other programs.
+```bash
+e2fsck -n ~/.local/share/fantasy-engine/configurations/everyday/machine-user.img
+debugfs -R "ls -l /documents" ~/.local/share/fantasy-engine/configurations/everyday/machine-user.img
+```
 
-`fantasy-engine build --journey` and `run --journey` build a configuration
-the way the project's own journeys drive it: the Agent answers from a
-script instead of an AI provider, and Streams and the Bluesky account reach
-recorded answers instead of the internet. A machine built that way is for
-testing, and a later `run` without `--journey` builds it again for use.
+Always shut the machine down before copying or inspecting `machine-user.img`. Copying the configuration directory backs up the entire machine, including its keyring as sealed at that point in time.
 
-A machine reaches the internet only when its configuration turns the network
-on, and it never reaches your computer or your local network unless the
-configuration sets `local-access`. The Desktop's configuration turns the
-network on, so the Agent can reach its providers and Streams its feeds, and
-leaves local access off. With local access on, any program on the
-machine can reach services there that expect only local callers, and both
-the command and Desk warn about it at every start.
+## Creating your own configuration
 
-Nothing on your computer reaches the machine unless its configuration
-forwards a port, as a configuration that serves a website does:
+Copy any shipped or existing configuration under a new name:
+
+```bash
+fantasy-engine new mine everyday
+```
+
+`new` prints the path to `~/.local/share/fantasy-engine/configurations/mine/configuration.toml`. Edit that file and launch it with `fantasy-engine run mine`. Each configuration gets its own isolated `machine-user.img` on first build.
+
+See [Configurations & CLI](configurations.md) for the full TOML schema and [Desk & Practices](desk-and-practices.md) for the shipped environments and authority model.
+
+## Security, keyring, and network boundaries
+
+### Host isolation and file permissions
+
+The guest OS has no internal user accounts and stores documents and applet records unencrypted on `machine-user.img`. Anyone with read access to the configuration directory can read those files; anyone with write access can alter what the guest boots, including the passphrase prompt.
+
+`fantasy-engine` creates configuration and runtime directories with mode `0700` and volume files with mode `0600`. `run` refuses to start if group or world permissions are open. The simulator server listens on a Unix domain socket inside `$XDG_RUNTIME_DIR/fantasy-engine/` (falling back to `<data-dir>/run/`) and accepts connections only from the same UID. Keep backups private and out of shared or synced folders.
+
+### Keyring and passphrases
+
+Saved external account credentials (such as Bluesky session tokens) are sealed in Desk's keyring (`/keyring.bin`) under a root key derived from a passphrase you choose. Agent provider API keys are kept in guest memory only and re-entered after reboot.
+
+- The first time an applet needs to seal a credential, Desk prompts for a passphrase (minimum 8 characters, entered twice).
+- On subsequent boots, Desk prompts when a sealed credential is first needed (`Esc` defers the prompt until requested again). Key derivation intentionally takes several seconds on the guest; progress is shown while unlocking.
+- Press `Alt+K` at any time to open the Keyring screen to initialize, unlock, lock, change the passphrase (preserving sealed credentials), or reset the keyring.
+- There is no recovery backdoor or key escrow. Because an offline attacker on a host CPU can test passphrases much faster than the guest derives them, choose a high-entropy passphrase (four or more random words). If lost, **Start over** resets the keyring without touching documents or applet records; saved accounts must be signed in again.
+
+### Networking, local access, and port forwarding
+
+Networking is off unless `[network] enabled = true`. Even when enabled, the user-mode `slirp` stack blocks connections to the host loopback and local subnet unless `local-access = true` is explicitly set; when `local-access` is enabled, both `fantasy-engine` and Desk display a warning on every boot.
+
+Inbound access from the host requires an explicit `[[network.forward]]` entry (as in `publishing`):
 
 ```toml
 [network]
@@ -224,18 +148,18 @@ enabled = true
 guest-port = 80
 ```
 
-The machine's web listener then takes port 80 of the machine, and `run`
-takes a port on your computer's 127.0.0.1, which no other computer reaches,
-and prints the address, such as `http://127.0.0.1:41234/`. Open it in a
-browser on your computer; `localhost` with the same port works too. The
-command keeps the port in the configuration's folder and takes it again at
-every run while nothing else uses it, so the address, and the links and
-feeds that name it, stay the same; when another program has taken it, `run`
-takes another and says so. Any program on your computer, another account's
-included, can reach the machine's port through that address, so the command
-and Desk warn about it at every start.
+At launch, `run` binds a free port on `127.0.0.1` (remembered in `forward.json` across runs while available), writes the authority into Desk's settings volume, and prints the URL (e.g., `http://127.0.0.1:41234/`). Because any local host user can reach `127.0.0.1:PORT`, both the CLI and Desk warn on every boot while forwarding is active.
 
-The machine's memory lives in the server's process, and your computer may
-write that memory to its swap space on the drive. Keys the machine holds can
-then end up on the drive. Use encrypted swap, or no swap, on a computer where
-that matters.
+### Debug access and host swap
+
+- Without `--debug-access`, the server keeps its memory out of crash dumps and rejects debug inspection over the socket. Passing `fantasy-engine run NAME --debug-access` allows any process running as your host user to inspect guest memory (including unlocked keys) and pause, step, or reset the machine; use it only during development.
+- Guest memory lives in the simulator process's virtual address space. On a host with unencrypted disk swap, live guest secrets can be paged to disk; use encrypted swap or disable swap where confidentiality matters.
+
+## Troubleshooting
+
+- **WSL2 viewer fails to open:** Check that WSLg is active (`echo "$DISPLAY"` and `echo "$WAYLAND_DISPLAY"`), and update WSL (`wsl --update`) if graphical windows fail to appear.
+- **`e2fsprogs` version check fails:** Older distributions (such as Ubuntu 22.04) ship `e2fsprogs` 1.46.x. `fantasy-engine` requires `e2fsprogs >= 1.47.0` for consistent `mkfs.ext4` directory population and `orphan_file` handling. Install a `1.47+` build or point `AKASHIC_E2FSPROGS_TOOL_DIR` at a directory containing `1.47+` binaries.
+- **`x86-64-v2` CPU flag missing:** Native extensions compile with `-march=x86-64-v2` (`CMPXCHG16B`, `LAHF/SAHF`, `POPCNT`, `SSE3`–`SSE4.2`). In a VM, set the guest CPU model to `host` or `x86-64-v2` rather than a legacy `qemu64` baseline.
+- **Missing glyphs in CJK or emoji text:** Install `fontconfig`, `fonts-noto-core`, `fonts-noto-cjk`, and `fonts-noto-color-emoji` and re-run `fantasy-engine doctor`.
+- **Network timeout behind a corporate proxy or strict firewall:** The `slirp` NIC uses host TCP/UDP sockets directly and respects host routing; check outbound connectivity from the host shell and check that `[network] enabled = true` is set in `configuration.toml`.
+- **Configuration locked (`is in use`):** Only one `build` or `run` command may hold a configuration's `machine.lock` at a time. Close any running viewer or `--no-viewer` server for that configuration before rebuilding.

@@ -12,7 +12,7 @@
 
 [megapad]
 repository = "https://github.com/dgoldman0/megapad.git"
-commit = "e2ddd6446f71a023c975c599588899967572762c"
+commit = "059aca3b7baf3b61f6dbedeb4d56a6a7d7bf1655"
 
 [akashic]
 repository = "https://github.com/dgoldman0/akashic.git"
@@ -20,4 +20,4 @@ commit = "1397718fc6b9ba806eca75c81d90d9e876dad643"
 
 [lm1]
 repository = "https://github.com/dgoldman0/lisp-machine-LM1.git"
-commit = "b33beb6f92e388e9392f10c0fb6468fe2d3e5491"
+commit = "87dbb44f209bdb4d2d74e284064c9739c441e096"

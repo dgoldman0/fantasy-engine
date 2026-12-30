@@ -2351,6 +2351,15 @@ The component repositories keep their own development docs (decision 22).
 Done when every shipped feature is documented by use and function, and no
 document talks about plans, phases, evidence or history.
 
+*Completed 2026-12-30.* `fantasy-engine/README.md` and the three focused tracks
+in `fantasy-engine/docs/` (`getting-started.md`, `desk-and-practices.md`,
+`configurations.md`; `programming.md`, `libraries.md`; `ethos.md`,
+`architecture.md`, `1802-lineage.md`, `ext4.md`) are written in direct
+peer-to-peer technical prose with all four source conflicts settled (CPython
+3.13, 593 BIOS words, 384 MiB memory, `megapad/rtl/README.md` added). MegaPad's
+`README.md` and `docs/BIOS-DICTIONARY.md` and LM-1's `README.md` were brought
+into sync with the shipped Revision 0.2 Leviathan `T3 + M2` system.
+
 ### Part 11. Qualification and release
 
 Needs every other part.
