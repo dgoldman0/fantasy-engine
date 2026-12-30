@@ -534,7 +534,12 @@ updated for the work done since.
   `tests/conftest.py` stops a bare `pytest` run.
 - Its docs specify the chiplet link, the interconnect with LM1 as its first
   chiplet, and managed data, and its emulator and simulator model MegaPad's
-  side of the link and a test chiplet (Parts 3d and 8c).
+  side of the link and a test chiplet (Parts 3d and 8c). On 2026-12-30
+  (`e2ddd644`), `mp64_extmem.v`, `mp64_extmem_arb.v`, `mp64_chiplet_port.v`,
+  and `mp64_soc.v` added 64-byte (8-word) external-memory bursts across both
+  MegaPad's 512-bit tile port and the chiplet path with per-beat hard-QoS
+  `bw_cnt` and `weight_remain` charging and link-decoupled 64-byte staging
+  (closing decision 45).
 - `uroko.f` implements Uroko Slices 1–4 plus the soundness/exception pass on
   the machine (`c52ee213`, `004602de`, `e45a38ad`, `60043ca9`, `8733afad`,
   2026-12-28 to 2026-12-29): the kind/refinement registry (`UROKO-KIND`,
@@ -628,19 +633,22 @@ updated for the work done since.
   and the `T3 + M2` 2-cluster chiplet top-level (`lm1_chiplet_top.sv`), while
   fixing raw-integer GC safety in `collector.cpp` and restoring `lm1 run
   --trace`.
-- All 401 LM-1 tests (54 batches, updated 2026-12-29 in `00769ec`) run
+- All 54 LM-1 C++ test batches (updated 2026-12-30 in `95b98f1`) run
   directly on the accelerated C++ chiplet module (including single-core,
   cluster, shared-memory, link, profile, 960 seeded self-consistency/save-
   restore streams, Rev 0.2 link/boot CTL + host-link routing tests, signed
-  62-bit fixnum compiler tests, and live boot tests of the 92,680-byte
-  multi-class LM-1 Lisp runtime image serving Classes 1–4). Verilator simulates 64 single-core RTL tests (plus standalone `lm1_ic_table` unit bench), 16
+  62-bit fixnum compiler tests, and live boot tests of the 92,704-byte
+  multi-class LM-1 Lisp runtime image serving Classes 1–4). Verilator simulates
+  70 single-core RTL tests (plus standalone `lm1_ic_table` unit bench), 16
   Verilator-vs-C++ differential randomized streams (exact 32-GPR + `INSTRET`
-  match), 40 Rev 0.2 GC movement-engine tests, 36 2-cluster NoC/
+  match), 40 Rev 0.2 GC movement-engine tests, 41 2-cluster NoC/
   `lm1_chiplet_top` tests, 12 cluster shared-memory/messaging tests, and
-  150 + 158 host-link tests; the FPGA flow stops at synthesis, and portable
-  `rtl/core/` now incorporates both D8 tile-logic cleanups (`00a9bba`: shared
-  64×64 multiplier at `16` DSP48E1 + 64-entry 2-way `lm1_sram_sp` IC table at
-  `4.03 kGE` + `1.25 KiB` SRAM, `-53.9%` tile logic vs. `288.9 kGE` baseline).
+  150 + 159 + 29 host-link and joint MegaPad-RTL-to-`lm1_chiplet_top` tests;
+  the FPGA flow stops at synthesis, and portable `rtl/core/` incorporates both
+  D8 tile-logic cleanups (`00a9bba`: shared 64×64 multiplier at `16` DSP48E1 +
+  64-entry 2-way `lm1_sram_sp` IC table at `4.03 kGE` + `1.25 KiB` SRAM,
+  `-53.9%` tile logic vs. `288.9 kGE` baseline) plus Supervisor
+  `CTL_ICACHE_FLUSH` (`0x0E`) and fail-closed double-trap halt (`95b98f1`).
 
 ### Recent work elsewhere
 
@@ -2016,7 +2024,25 @@ One of the three leading items (Decided). It runs alongside Parts 2 to 7.
     single-core RTL tests (`65_ic_sram_and_mul`), 16/16 Verilator-vs-C++ diff
     streams, 12/12 cluster, 36/36 2-cluster NoC/SoC, 150/150 link RTL tests,
     and `lm1:chiplet_rtl` + `lm1:reuse` (`20261229-122851.458-9ce7`).
-  - Remaining in 8e: full MegaPad-RTL-to-`lm1_chiplet_top` joint simulation.
+  - **Part 8e completed (2026-12-30, MegaPad `e2ddd644`, LM1 `95b98f1` and
+    `b33beb6`):** MegaPad added 64-byte (8-word) external-memory bursts on
+    both the 512-bit tile port and the chiplet path (`mp64_extmem.v`,
+    `mp64_extmem_arb.v`, `mp64_chiplet_port.v`, `mp64_soc.v`) with per-beat
+    hard-QoS `bw_cnt`/`weight_remain` charging and link-decoupled 64-byte
+    staging (10/10 Icarus Verilog RTL benches + `megapad:tests/test_reuse.py`).
+    LM1 added Supervisor-only `CTL_ICACHE_FLUSH` (`0x0E`, portable + `xilinx7`
+    128-bit resettable FF valid mask, wired into `runtime/boot.s` for
+    `TASK_OP_EXEC_CODE`) and fail-closed double-trap halt (halting only the
+    faulting thread while preserving original `trap_pc`/`trap_cause`/
+    `saved_priv_mode`, with Supervisor `CTL_PRIV_MODE` writes clearing
+    `in_trap` for runtime task unwind), closed every remaining item in
+    `docs/test_gap_ideas.md`, and added the joint MegaPad-RTL-to-
+    `lm1_chiplet_top` bench `tb/link/lm1_megapad_chiplet_top_tb.sv` wired into
+    `tb/link/run_link_tests.sh` (verifying 64-byte boot and GC bursts,
+    `TACC.STORE` into lent Cluster 0 and Cluster 1 SRAM, bidirectional
+    `mp64_mailbox` doorbells, cross-cluster EP0/EP1→EP3 MegaPad lent memory
+    access, `FAULT_ADDR`/`FAULT_INFO` capture on refused read-only writes,
+    EP2 LPDDR concurrency, and clean stop/reset).
 
   Two earlier cluster requirements are also done (decided 2026-11-22):
 
@@ -2052,22 +2078,27 @@ One of the three leading items (Decided). It runs alongside Parts 2 to 7.
   `runtime_image` 6/6, `runtime_tiles` 3/3, `runtime_sandbox` 4/4, live
   MegaPad boot in `megapad/tests/test_lm1_live_runtime.py` 2/2 and
   `akashic/local_testing/test_leviathan_live_e2e.py` 3/3).
-- **8g. Verification.** Link conformance tests are shared by the chiplet
-  module and both RTL sides. Done: the pure-Python reference emulator
-  (`execute.py`, `core.py`, `memory.py`) was retired on 2026-12-28 (`c65cab0`,
-  preserved at `archive/lm1-python-emulator-3343e99-20261228`), so all LM1
-  unit, RTL-bench, cluster, timing, and stream tests run directly on the
-  accelerated C++ chiplet module and Verilator RTL; Verilator-vs-C++
-  differential randomized streams (`tb/run_diff_streams.py`, 16/16), GC
-  movement-engine tests (`tb/gc/`, 40/40), and 2-cluster NoC/SoC tests
-  (`tb/soc/`, 36/36) landed on 2026-12-29 (`600cb6a`, `616596a`). Also done:
-  the link's cases form one list, LM1's `tb/link/link_cases.txt`, which the
-  module and both RTL benches run (2026-11-22); managed data's 27 conformance
-  tests (`docs/managed-data.md` §15) run on the chiplet module; and the
-  cluster's memory model is tested on the RTL and chiplet cluster under
-  contention (2026-12-11, LM1 650c2d5). Remaining: close any remaining RTL
-  test gaps in `docs/test_gap_ideas.md` and run joint MegaPad-to-`lm1_chiplet_top`
-  end-to-end link verification.
+- **8g. Verification.** Done on 2026-12-30 (LM1 `95b98f1`, `b33beb6`). Link
+  conformance tests are shared by the chiplet module and both RTL sides. The
+  pure-Python reference emulator (`execute.py`, `core.py`, `memory.py`) was
+  retired on 2026-12-28 (`c65cab0`, preserved at
+  `archive/lm1-python-emulator-3343e99-20261228`), so all LM1 unit, RTL-bench,
+  cluster, timing, and stream tests run directly on the accelerated C++
+  chiplet module and Verilator RTL. Verilator coverage includes 70/70
+  single-core RTL tests (`66_queue_full` through `71_double_trap_halt`),
+  16/16 Verilator-vs-C++ differential randomized streams
+  (`tb/run_diff_streams.py`), 40/40 GC movement-engine tests (`tb/gc/`),
+  12/12 cluster memory-model/messaging tests (`tb/cluster/`), 41/41 2-cluster
+  NoC/SoC tests (`tb/soc/`, including `FENCE.GC` busy stall, `SYS_SCAN_*`
+  FIFO drain, halted tile clock gating with external `SEND` wake, and
+  multi-thread double-trap isolation), and 150/150 `lm1_link_tb` + 159/159
+  `lm1_megapad_link_tb` (64-byte bursts) + 29/29 joint
+  `lm1_megapad_chiplet_top_tb` tests (`tb/link/`). All items in
+  `docs/test_gap_ideas.md` are closed, managed data's 27 conformance tests
+  (`docs/managed-data.md` §15) run on the chiplet module, and live MegaPad/
+  Akashic runtime tests (`test_lm1_live_runtime.py`,
+  `test_leviathan_live_e2e.py`) pass against the rebuilt 92,704-byte runtime
+  image.
 
 Done when the simulator loads the chiplet module, MegaPad boots the chiplet
 over the link and runs Lisp work sent from KDOS, and both RTL sides pass the
