@@ -20,4 +20,4 @@ commit = "1397718fc6b9ba806eca75c81d90d9e876dad643"
 
 [lm1]
 repository = "https://github.com/dgoldman0/lisp-machine-LM1.git"
-commit = "87dbb44f209bdb4d2d74e284064c9739c441e096"
+commit = "3ce275a846f3466456a8c73199eb61ca4d00089c"

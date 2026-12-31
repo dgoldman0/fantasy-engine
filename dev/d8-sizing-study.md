@@ -477,3 +477,54 @@ The study reduces D8 to a concrete choice over three parameters (with 32 GiB /
    accidental 128×128 + 64×64 dual multiplier (`46`→`16` DSP48E1), replace the
    64-entry FF CAM `lm1_ic_table` with a 16-entry CAM or SRAM-backed
    2-way cache, and keep commit `43539a1`'s 4-thread handover (`+27 kGE/tile`).
+
+---
+
+## 6. 2026-12-30 HEAD Re-Synthesis Addendum (Post-Part 8e/8g)
+
+Following the maintainer's selection of **T3 + M2** (2 clusters × 8 tiles, `24.5 MiB` on-chip SRAM, `512 MiB` private LPDDR4X/5) and completion of Part 8e/8g RTL (required Family 8 capabilities, `RAW_MASK` + raw stack, 2-word `HDR_EXTENDED`, 64-byte burst GC engines, 4-endpoint 3-VC NoC, `mp64_extmem` 64-byte bursts with per-beat QoS, and `mp64_chiplet_port` 64-byte `rq_buf`), all 17 changed or added RTL modules across `lm1` and `megapad` were re-synthesized with Yosys 0.33 and `sv2v v0.0.13` (using the same XC7 + direct ABC NAND2 + `ltp` LUT6 flow as § 2).
+
+### 6.1 Two Portable-RTL Synthesis Fixes Landed on `lm1`
+
+Initial HEAD synthesis surfaced two portable-RTL issues that were fixed and verified across the full LM-1 Verilator suite (`70/70` single-core, `16/16` differential streams, `40/40` GC, `12/12` cluster, `41/41` 2-cluster SoC, `150/150` + `159/159` + `29/29` host-link & joint chiplet benches):
+
+1. **`lm1_icache.sv` portable SRAM inference:** Replaced the 2D async-read `data_store[0:127][0:7]` array and blocking async reset loop on `tag_store` (which previously expanded into `65,536+` flip-flops in portable Yosys) with two `lm1_sram_sp` synchronous single-port macros (`1024×64` = `8 KiB` data; `128×56` = `0.88 KiB` tags) plus a `128`-bit resettable valid mask. Portable synthesis runs in `8.4 s` at **`4.24 kGE`** (`10` LUT6 levels, `3.0` BRAM36).
+2. **`lm1_control.sv` & `lm1_pkg.sv` datapath sharing:** Replaced `enum`-typed `opcode_t` casts (327 `sv2v_cast_A54E3` calls) with typed `logic` parameters and factored `lm1_control.sv` into an acyclic 4-layer datapath with 4 shared 64-bit adders, 2 shared 64-bit unsigned comparators, dedicated register-read addressing, and a centralized `raw_mask_n` write combiner. `proc_mux` dropped from `4,670` signals (`483 s`) to `2,015` signals (`74 s`), coarse optimization collapsed `18,615` cells to `2,407`, and full ABC NAND2 completed without OOM at **`136.3 kGE`** (`27` LUT6 levels).
+
+### 6.2 Full 17-Module HEAD Delta Table
+
+| Module | XC7 LUT | FF | DSP / BRAM | Direct NAND2 (`kGE`) | LUT6 Depth |
+|---|---:|---:|---|---:|---:|
+| `lm1_control` *(shared datapath)* | 21,332 | 7,647 | — | **136.3** | 27 |
+| `lm1_alu` *(shared 64×64 mul)* | 2,409 | 267 | 16 DSP | **43.2** *(DSP)* / **56.5** *(bit-blasted)* | 51 |
+| `lm1_lsu` | 1,244 | 647 | — | **8.2** | 26 |
+| `lm1_perf_counters` | 266 | 576 | — | **7.9** | 26 |
+| `lm1_icache` *(`lm1_sram_sp`)* | 783 | 256 | 3.0 BRAM | **4.2** | 10 |
+| `lm1_ic_table` *(2-way `lm1_sram_sp`)* | 559 | 263 | 5 BRAM (`1.25 KiB`) | **4.1** | 19 |
+| `lm1_decoder` | 36 | 0 | — | **0.2** | 3 |
+| `lm1_gc_scanner` | 922 | 468 | — | **8.8** | 26 |
+| `lm1_gc_copier` | 1,542 | 1,243 | — | **17.9** | 26 |
+| `lm1_gc_fixup` | 1,251 | 549 | — | **12.1** | 26 |
+| `lm1_gc_engine_top` *(all 3)* | 4,203 | 2,391 | — | **41.5** | 26 |
+| `lm1_crossbar` | 1,024 | 398 | 5 LRAM | **8.4** | 26 |
+| `lm1_noc` *(4-EP, 3-VC)* | 3,028 | 679 | — | **18.0** | 15 |
+| `lm1_link` | 714 | 1,017 | — | **13.5** | 12 |
+| `mp64_extmem` *(64B bursts)* | 4,673 | 1,361 | — | **16.6** | 4 |
+| `mp64_extmem_arb` *(per-beat QoS)* | 813 | 61 | — | **3.1** | 9 |
+| `mp64_chiplet_port` *(64B `rq_buf`)* | 2,221 | 2,337 | — | **17.5** | 14 |
+
+### 6.3 Updated `T3 + M2` Area Totals
+
+- **MegaPad-64:** `e2ddd644` added `+4.1 kGE` (`~10.03 MGE` total), keeping total die area at **`5.2 / 12.4 / 30.9 mm²`** (`5 / 12 / 28 nm`).
+- **LM-1 per tile:** **`207.3 kGE`** (DSP-mode; `220.6 kGE` pure bit-blasted NAND2) + `512 KiB` local SRAM + `29.13 KiB` dedicated SRAM (`8 KiB` I$ data + `0.88 KiB` I$ tags + `1.25 KiB` IC table + `16 KiB` MsgQ + `2 KiB` templates + `1 KiB` regfile).
+- **LM-1 per cluster extra:** **`64.9 kGE`** (`8.4` crossbar + `41.5` 64B GC engines + `15.0` router/DMA) + `8 MiB` DP SRAM + `34.25 KiB` card/FIFO.
+- **LM-1 chiplet fabric:** **`49.7 kGE`** (`18.0` NoC + `13.5` host link + `3.2` boot + `15.0` LPDDR controller).
+- **LM-1 `T3 + M2` total (`3.50 MGE` logic + `24.52 MiB` SRAM):**
+
+| Node | Logic (`mm²`) | SP SRAM `8.52 MiB` | DP SRAM `16.0 MiB` | UCIe + LPDDR PHY | Active (`mm²`) | Total (`+25%`) | Ratio vs. MegaPad |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **5 nm** | `0.12` (`1.2%`) | `2.05` | `5.44` | `0.40 + 2.00` | `10.01` | **`~12.5 mm²`** | `2.41×` (`5.2 mm²`) |
+| **12 nm** | `0.54` (`2.0%`) | `6.14` | `16.00` | `0.80 + 3.50` | `26.97` | **`~33.7 mm²`** | `2.72×` (`12.4 mm²`) |
+| **28 nm** | `2.33` (`3.5%`) | `15.77` | `41.60` | `1.50 + 6.00` | `67.20` | **`~84.0 mm²`** | `2.72×` (`30.9 mm²`) |
+
+Even with the full Family 8 capability datapath, `RAW_MASK` / raw stack, 64-byte burst GC engines, and 3-VC NoC measured at HEAD, logic remains **`1.2%–3.5%`** of LM-1's active silicon area (`+0.0` to `+0.9 mm²` across 5–28 nm relative to the earlier projection). All `lm1` specs were normalized from premature `Revision 0.2` labels back to `Revision 0.1` for the unreleased `0.1.0` baseline.
