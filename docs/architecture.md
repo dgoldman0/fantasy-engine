@@ -36,6 +36,7 @@ MegaPad-64 is a 64-bit, byte-addressable, in-order, non-speculative processor de
   - **Video RAM:** Framebuffer / display state.
   - **External Memory (`384 MiB` default):** KDOS XMEM, dictionary side index, application buffers, and shared ranges lent to LM-1.
 - **Cryptography and integrity hardware:** Hardware CRC32C (used across the `ext4` driver), SHA-256/512, SHA-3/SHAKE, raw Keccak-f[1600], AES, Field ALU, NTT, WOTS chain DMA, and hardware TRNG with health checks.
+- **1802-lineage 64-bit Port I/O:** Bare 1-byte `OUT 1..7` / `INP 1..7` instructions transfer 64-bit qwords directly between `M64(R(X))` and a remapped MMIO port under a single `mp64_bus` arbiter grant (`F7` / `EXT.IO8` selects 8-bit byte mode), backed by a unified 16-byte Port I/O Bridge CSR (`0x880`–`0x88F`) with a 7-bit per-port enable mask ([1802-lineage.md](1802-lineage.md)).
 - **Hard-QoS arbitration:** Both the main bus arbiter (`mp64_bus`) and the external-memory arbiter (`mp64_extmem_arb`) enforce weighted round-robin turns plus per-65,536-cycle bandwidth caps. Multi-beat 64-byte bursts on `mp64_extmem` (covering both the 512-bit tile port and the chiplet path) charge `bw_cnt` and `weight_remain` per 64-bit beat, protecting interactive full cores alongside DMA and chiplet bursts.
 
 ## LM-1 chiplet

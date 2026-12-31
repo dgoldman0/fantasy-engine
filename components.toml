@@ -12,7 +12,7 @@
 
 [megapad]
 repository = "https://github.com/dgoldman0/megapad.git"
-commit = "059aca3b7baf3b61f6dbedeb4d56a6a7d7bf1655"
+commit = "0a3c09c525e499add43affbc9b2fc177ad2a2056"
 
 [akashic]
 repository = "https://github.com/dgoldman0/akashic.git"

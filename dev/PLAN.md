@@ -487,6 +487,22 @@ All were taken on 2026-10-27, except decisions 35 and 36, taken on
     RTL trees carry Apache-2.0 REUSE headers and pass their Verilator
     verification benches, upholding the project commitment that the machine
     can be inspected from Desk down to the circuits.
+50. MegaPad-64's 1802-lineage Family `0x9` Port I/O (`OUT 1`–`7`, `INP 1`–`7`)
+    upgrades to native 64-bit width with single-arbitration bus-snooping for
+    `0.1.0` (decided 2026-12-30). Keeping Port I/O constrained to 8 bits
+    across two separate bus arbitrations after the rest of MegaPad evolved to
+    64-bit registers, 64-bit MMIO accelerators (`TRNG_RAND64`, `TRNG_SEED`,
+    `SHA3_DOUT`, `SHA3_STATE_DATA`, `mp64_chiplet_port`), and 64-bit Forth
+    stack cells had left it unused in live software. Bare 1-byte `OUT`/`INP`
+    now transfer 64-bit qwords (`OUT`: `M64(R(X)) → port[n]; R(X) += 8`,
+    directly popping Forth's downward `R14` data stack; `INP`: in-place
+    `M64(R(X)) ← port[n]`), while `F7` (`EXT.IO8`) selects 8-bit byte mode
+    (`OUT.B`/`INP.B`). `mp64_bus` chains the paired memory and remapped-MMIO
+    phases under a single arbiter grant with atomic leg-1 fault abort, and
+    the 16-byte Port I/O Bridge CSR (`0x880`–`0x88F`) unifies on a 7-bit
+    per-port enable mask (`BRIDGE_CTRL` at `0x88E`) across RTL, emulator,
+    and hosted simulator. Live BIOS adopts it directly in `RANDOM`,
+    `SEED-RNG`, `KEM-LOAD`, and `KEM-STORE`.
 
 ## 3. Open decisions
 
